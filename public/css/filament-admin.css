@@ -1,0 +1,149 @@
+:root {
+    --was-orange: #e95b2a;
+    --was-orange-soft: #fff0e9;
+    --was-ink: #222426;
+}
+
+html:not(.dark) .fi-body {
+    background: #f3f4f4;
+}
+
+html.dark .fi-body {
+    background: #111315;
+}
+
+.fi-sidebar {
+    border-inline-end: 1px solid rgb(120 120 120 / 12%);
+}
+
+html:not(.dark) .fi-sidebar,
+html:not(.dark) .fi-sidebar-header,
+html:not(.dark) .fi-topbar {
+    background: #fff;
+}
+
+html.dark .fi-sidebar,
+html.dark .fi-sidebar-header,
+html.dark .fi-topbar {
+    background: #191b1e;
+}
+
+.fi-sidebar-header {
+    min-height: 4.5rem;
+    padding-inline: 1rem;
+}
+
+.fi-sidebar-nav {
+    gap: 1.25rem;
+    padding: 1rem 1rem 1.5rem;
+}
+
+.fi-sidebar-nav-groups {
+    gap: 1.15rem;
+}
+
+.fi-sidebar-group-label {
+    letter-spacing: .045em;
+    text-transform: uppercase;
+    font-size: .68rem;
+    font-weight: 700;
+}
+
+.fi-sidebar-item-btn {
+    min-height: 2.65rem;
+    border-radius: .7rem;
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background: color-mix(in srgb, var(--was-orange) 12%, transparent);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-icon,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label {
+    color: var(--was-orange);
+}
+
+.fi-topbar {
+    backdrop-filter: blur(12px);
+}
+
+.fi-main-ctn {
+    background: transparent;
+}
+
+.fi-page-header-heading {
+    letter-spacing: -.025em;
+}
+
+.fi-section,
+.fi-wi-stats-overview-stat {
+    border-radius: 1rem;
+}
+
+.fi-section {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.fi-ta-ctn {
+    border-radius: .9rem;
+    overflow: hidden;
+}
+
+.was-brand {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-width: 0;
+}
+
+.was-brand-mark {
+    display: grid;
+    width: 2.65rem;
+    height: 2.65rem;
+    flex: 0 0 2.65rem;
+    place-items: center;
+    overflow: hidden;
+    border-radius: .75rem;
+    background: #fff;
+    padding: .2rem;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%);
+}
+
+.was-brand-mark img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.was-brand-copy {
+    display: grid;
+    min-width: 0;
+    line-height: 1.15;
+}
+
+.was-brand-copy strong {
+    color: var(--was-orange);
+    font-size: .9rem;
+    font-weight: 800;
+    letter-spacing: .09em;
+}
+
+.was-brand-copy small {
+    margin-top: .2rem;
+    overflow: hidden;
+    color: #777b80;
+    font-size: .67rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+html.dark .was-brand-copy small {
+    color: #a2a6ab;
+}
+
+@media (max-width: 640px) {
+    .fi-sidebar-nav {
+        padding-inline: .8rem;
+    }
+}
