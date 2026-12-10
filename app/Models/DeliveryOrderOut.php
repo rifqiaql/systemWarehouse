@@ -19,12 +19,16 @@ class DeliveryOrderOut extends Model
         'do_date',
         'status',
         'notes',
+        'closed_at',
+        'closed_by_user_id',
+        'closure_notes',
     ];
 
     protected function casts(): array
     {
         return [
             'do_date' => 'date',
+            'closed_at' => 'datetime',
         ];
     }
 
@@ -41,6 +45,11 @@ class DeliveryOrderOut extends Model
     public function dispatcher(): BelongsTo
     {
         return $this->belongsTo(User::class, 'dispatcher_user_id');
+    }
+
+    public function closedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by_user_id');
     }
 
     public function toolItems(): HasMany

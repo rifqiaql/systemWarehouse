@@ -36,7 +36,15 @@ class DeliveryOrdersOutRelationManager extends RelationManager
                         'dispatched' => 'warning',
                         'partially_returned' => 'info',
                         'fully_returned' => 'success',
+                        'closed' => 'gray',
                         default => 'gray',
+                    })
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'dispatched' => 'Terkirim (Di Site)',
+                        'partially_returned' => 'Kembali Sebagian',
+                        'fully_returned' => 'Kembali Lengkap',
+                        'closed' => 'Selesai (Pemakaian Dicatat)',
+                        default => $state,
                     }),
                 TextColumn::make('tool_items_count')
                     ->label('Alat')

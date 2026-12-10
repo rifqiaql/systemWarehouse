@@ -14,6 +14,8 @@ class DoOutConsumableItem extends Model
         'item_id',
         'qty_dispatched',
         'qty_returned',
+        'qty_consumed',
+        'qty_lost',
     ];
 
     protected function casts(): array
@@ -21,6 +23,8 @@ class DoOutConsumableItem extends Model
         return [
             'qty_dispatched' => 'integer',
             'qty_returned' => 'integer',
+            'qty_consumed' => 'integer',
+            'qty_lost' => 'integer',
         ];
     }
 

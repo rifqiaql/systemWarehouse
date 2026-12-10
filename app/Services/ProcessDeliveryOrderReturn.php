@@ -120,10 +120,22 @@ class ProcessDeliveryOrderReturn
                 ->whereColumn('qty_returned', '<', 'qty_dispatched')
                 ->exists();
 
+            $hasLostTools = DoOutToolItem::query()
+                ->where('do_out_id', $doOut->id)
+                ->where('status', 'lost_damaged')
+                ->exists();
+
+            $isResolved = ! $hasOutstandingTools && ! $hasOutstandingConsumables;
+
             $doOut->update([
-                'status' => ($hasOutstandingTools || $hasOutstandingConsumables)
+                'status' => ! $isResolved
                     ? 'partially_returned'
-                    : 'fully_returned',
+                    : ($hasLostTools ? 'closed' : 'fully_returned'),
+                'closed_at' => $isResolved && $hasLostTools ? now() : $doOut->closed_at,
+                'closed_by_user_id' => $isResolved && $hasLostTools ? $record->receiver_user_id : $doOut->closed_by_user_id,
+                'closure_notes' => $isResolved && $hasLostTools
+                    ? 'Diselesaikan dengan alat hilang yang dicatat pada transaksi DO Return.'
+                    : $doOut->closure_notes,
             ]);
         });
     }
