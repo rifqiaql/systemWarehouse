@@ -1,11 +1,12 @@
 :root {
     --was-orange: #e95b2a;
-    --was-orange-soft: #fff0e9;
+    --was-orange-soft: rgb(233 91 42 / 12%);
+    --was-orange-glass: rgb(233 91 42 / 14%);
     --was-ink: #222426;
 }
 
 html:not(.dark) .fi-body {
-    background: #f3f4f4;
+    background: #e9e6e2;
 }
 
 html.dark .fi-body {
@@ -17,15 +18,49 @@ html.dark .fi-body {
 }
 
 html:not(.dark) .fi-sidebar,
-html:not(.dark) .fi-sidebar-header,
+html:not(.dark) .fi-sidebar-header {
+    background: #f4f1ed;
+}
+
 html:not(.dark) .fi-topbar {
-    background: #fff;
+    background: rgb(243 172 141 / 42%);
+    border-bottom: 1px solid rgb(207 91 49 / 18%);
+    box-shadow: 0 5px 22px rgb(102 57 39 / 8%);
+    backdrop-filter: blur(18px) saturate(155%);
+    -webkit-backdrop-filter: blur(18px) saturate(155%);
 }
 
 html.dark .fi-sidebar,
-html.dark .fi-sidebar-header,
-html.dark .fi-topbar {
+html.dark .fi-sidebar-header {
     background: #191b1e;
+}
+
+html.dark .fi-topbar {
+    background: rgb(233 91 42 / 20%);
+    border-bottom: 1px solid rgb(255 170 138 / 14%);
+    box-shadow: 0 5px 22px rgb(0 0 0 / 14%);
+    backdrop-filter: blur(18px) saturate(155%);
+    -webkit-backdrop-filter: blur(18px) saturate(155%);
+}
+
+html:not(.dark) .fi-section:not(.fi-section-not-contained),
+html:not(.dark) .fi-section > .fi-section-content-ctn,
+html:not(.dark) .fi-ta-ctn,
+html:not(.dark) .fi-wi-stats-overview-stat,
+html:not(.dark) .fi-input-wrp,
+html:not(.dark) .fi-dropdown-panel,
+html:not(.dark) .fi-modal-window {
+    background-color: #f7f4f0;
+}
+
+html:not(.dark) .fi-ta-header-ctn,
+html:not(.dark) .fi-ta-header {
+    background-color: #f2eee9;
+}
+
+html:not(.dark) .fi-ta-row.fi-striped,
+html:not(.dark) .fi-ta-row.fi-selected:not(.fi-striped) {
+    background-color: #f1ede8;
 }
 
 .fi-sidebar-header {
@@ -52,10 +87,20 @@ html.dark .fi-topbar {
 .fi-sidebar-item-btn {
     min-height: 2.65rem;
     border-radius: .7rem;
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.fi-sidebar-item-label {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+    line-height: 1.25;
 }
 
 .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
-    background: color-mix(in srgb, var(--was-orange) 12%, transparent);
+    background: var(--was-orange-soft);
+    box-shadow: inset 3px 0 0 var(--was-orange);
 }
 
 .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-icon,
@@ -64,7 +109,41 @@ html.dark .fi-topbar {
 }
 
 .fi-topbar {
-    backdrop-filter: blur(12px);
+    transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.fi-topbar .fi-input-wrp {
+    background-color: rgb(255 255 255 / 45%);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.fi-input-wrp:focus-within {
+    box-shadow: 0 0 0 3px var(--was-orange-soft);
+}
+
+.fi-sidebar-item.fi-sidebar-item-has-url:not(.fi-active) > .fi-sidebar-item-btn:hover,
+.fi-sidebar-item.fi-sidebar-item-has-url:not(.fi-active) > .fi-sidebar-item-btn:focus-visible,
+.fi-topbar-item-btn:hover,
+.fi-topbar-item-btn:focus-visible,
+.fi-icon-btn:hover,
+.fi-icon-btn:focus-visible {
+    background-color: var(--was-orange-glass);
+}
+
+.fi-btn:not(.fi-color-primary):hover,
+.fi-btn:not(.fi-color-primary):focus-visible {
+    background-color: var(--was-orange-glass);
+    color: var(--was-ink);
+}
+
+html.dark .fi-btn:not(.fi-color-primary):hover,
+html.dark .fi-btn:not(.fi-color-primary):focus-visible {
+    color: #fff;
+}
+
+.fi-ta-row.fi-clickable:hover {
+    background-color: var(--was-orange-glass);
 }
 
 .fi-main-ctn {
@@ -86,7 +165,6 @@ html.dark .fi-topbar {
 
 .fi-ta-ctn {
     border-radius: .9rem;
-    overflow: hidden;
 }
 
 .was-brand {
