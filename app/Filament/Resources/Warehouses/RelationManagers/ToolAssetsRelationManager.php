@@ -16,9 +16,7 @@ class ToolAssetsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query
-                ->where('current_status', 'available')
-                ->where('ownership_type', 'owned'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->where('ownership_type', 'owned'))
             ->columns([
                 TextColumn::make('asset_tag')
                     ->label('Asset Tag')

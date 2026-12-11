@@ -24,6 +24,14 @@ class ProcessDeliveryOrderReturn
                 ->lockForUpdate()
                 ->findOrFail($record->do_out_id);
 
+            if ($record->return_sequence === null) {
+                $nextSequence = (DeliveryOrderReturn::query()
+                    ->where('do_out_id', $doOut->id)
+                    ->max('return_sequence') ?? 0) + 1;
+
+                $record->update(['return_sequence' => $nextSequence]);
+            }
+
             $toolLines = $record->toolItems()->get();
             $consumableLines = $record->consumableItems()->get();
             if ($toolLines->isEmpty() && $consumableLines->isEmpty()) {

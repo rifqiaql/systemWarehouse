@@ -3,9 +3,7 @@
 namespace App\Filament\Resources\ToolAssets\Schemas;
 
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 class ToolAssetForm
@@ -19,6 +17,7 @@ class ToolAssetForm
                     ->relationship('item', 'name', fn ($query) => $query->where('type', 'tool'))
                     ->searchable()
                     ->preload()
+                    ->disabled(fn ($record) => $record !== null)
                     ->required(),
                 TextInput::make('asset_tag')
                     ->label('Asset Tag / No. Barcode')
@@ -34,22 +33,9 @@ class ToolAssetForm
                     ->relationship('currentWarehouse', 'name')
                     ->searchable()
                     ->preload()
-                    ->helperText('Kosongkan jika alat sedang berada di Site / Proyek'),
-                Select::make('current_status')
-                    ->label('Status Unit')
-                    ->options([
-                        'available' => 'Available (Siap Pakai di Gudang)',
-                        'in_use' => 'In Use (Sedang Digunakan di Site)',
-                        'maintenance' => 'Maintenance (Dalam Perbaikan)',
-                        'scrapped' => 'Scrapped (Afkir / Rusak Total)',
-                        'lost' => 'Lost (Hilang)',
-                    ])
-                    ->default('available')
-                    ->required(),
-                Textarea::make('condition_note')
-                    ->label('Catatan Kondisi Fisik')
-                    ->rows(3)
-                    ->columnSpanFull(),
+                    ->helperText('Lokasi unit berubah melalui proses DO Out, Return, atau Mutasi Gudang.')
+                    ->required(fn ($record) => $record === null)
+                    ->disabled(fn ($record) => $record !== null),
             ]);
     }
 }

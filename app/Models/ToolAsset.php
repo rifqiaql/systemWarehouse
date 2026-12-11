@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ToolAsset extends Model
 {
@@ -25,6 +26,13 @@ class ToolAsset extends Model
     public function currentWarehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class, 'current_warehouse_id');
+    }
+
+    public function inspections(): HasMany
+    {
+        return $this->hasMany(ToolAssetInspection::class)
+            ->orderByDesc('inspection_date')
+            ->orderByDesc('id');
     }
 
 }

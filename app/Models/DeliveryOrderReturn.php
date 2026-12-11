@@ -13,6 +13,7 @@ class DeliveryOrderReturn extends Model
     protected $fillable = [
         'return_number',
         'do_out_id',
+        'return_sequence',
         'destination_warehouse_id',
         'receiver_user_id',
         'sender_name',
@@ -24,6 +25,7 @@ class DeliveryOrderReturn extends Model
     {
         return [
             'return_date' => 'date',
+            'return_sequence' => 'integer',
         ];
     }
 

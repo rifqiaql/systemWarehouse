@@ -10,7 +10,10 @@ use Filament\Schemas\Components\Section;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use App\Models\DeliveryOrderOut;
 
 class DeliveryOrderReturnsTable
 {
@@ -23,12 +26,20 @@ class DeliveryOrderReturnsTable
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
+                TextColumn::make('return_sequence')
+                    ->label('Urutan Return')
+                    ->formatStateUsing(fn (?int $state): string => $state ? "Return ke-{$state}" : '-')
+                    ->sortable(),
                 TextColumn::make('deliveryOrderOut.do_number')
                     ->label('Ref. DO Out')
                     ->searchable()
                     ->sortable()
                     ->badge()
                     ->color('primary'),
+                TextColumn::make('deliveryOrderOut.project_sequence')
+                    ->label('Urutan DO Proyek')
+                    ->formatStateUsing(fn (?int $state): string => $state ? "DO ke-{$state}" : '-')
+                    ->sortable(),
                 TextColumn::make('destinationWarehouse.name')
                     ->label('Gudang Penerima')
                     ->sortable(),
@@ -68,6 +79,13 @@ class DeliveryOrderReturnsTable
                             ->schema([
                                 TextEntry::make('return_number')->label('Nomor DO Return'),
                                 TextEntry::make('deliveryOrderOut.do_number')->label('Referensi DO Out'),
+                                TextEntry::make('deliveryOrderOut.project.name')->label('Proyek'),
+                                TextEntry::make('deliveryOrderOut.project_sequence')
+                                    ->label('Urutan DO di Proyek')
+                                    ->formatStateUsing(fn (?int $state): string => $state ? "DO ke-{$state}" : '-'),
+                                TextEntry::make('return_sequence')
+                                    ->label('Urutan Return untuk DO Ini')
+                                    ->formatStateUsing(fn (?int $state): string => $state ? "Return ke-{$state}" : '-'),
                                 TextEntry::make('destinationWarehouse.name')->label('Gudang Penerima'),
                                 TextEntry::make('return_date')->label('Tanggal Kembali')->date('d M Y'),
                                 TextEntry::make('sender_name')->label('Pengirim dari Site'),
@@ -113,6 +131,20 @@ class DeliveryOrderReturnsTable
                     ->url(fn ($record) => route('pdf.delivery-order-return', $record))
                     ->openUrlInNewTab(),
             ])
-            ->defaultSort('return_date', 'desc');
+            ->groups([
+                Group::make('deliveryOrderOut.project.name')
+                    ->label('Proyek')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn ($record): string => $record->deliveryOrderOut?->project?->name ?? 'Tanpa Proyek'),
+            ])
+            ->defaultGroup('deliveryOrderOut.project.name')
+            ->defaultSort(fn (Builder $query, string $direction): Builder => $query
+                ->orderBy(
+                    DeliveryOrderOut::query()
+                        ->select('project_sequence')
+                        ->whereColumn('delivery_orders_out.id', 'delivery_order_returns.do_out_id'),
+                    $direction,
+                )
+                ->orderBy('return_sequence', $direction));
     }
 }

@@ -26,8 +26,6 @@ return new class extends Migration
             WHERE ordered.id = delivery_orders.id
         SQL);
 
-        DB::statement('ALTER TABLE delivery_orders_out ALTER COLUMN project_sequence SET NOT NULL');
-
         Schema::table('delivery_orders_out', function (Blueprint $table): void {
             $table->unique(['project_id', 'project_sequence'], 'delivery_orders_out_project_sequence_unique');
         });
