@@ -92,6 +92,7 @@ class WarehouseTransferForm
                                                 }
 
                                                 return ToolAsset::with('item')
+                                                    ->where('ownership_type', 'owned')
                                                     ->where(function ($query) use ($sourceId, $state) {
                                                         if ($sourceId) {
                                                             $query->where('current_warehouse_id', $sourceId)
@@ -112,7 +113,9 @@ class WarehouseTransferForm
                                                     });
                                             })
                                             ->getOptionLabelUsing(function ($value) {
-                                                $tool = ToolAsset::with('item')->find($value);
+                                                $tool = ToolAsset::with('item')
+                                                    ->where('ownership_type', 'owned')
+                                                    ->find($value);
                                                 if (! $tool) {
                                                     return (string) $value;
                                                 }

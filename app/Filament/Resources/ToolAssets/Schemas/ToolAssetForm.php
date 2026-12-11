@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\ToolAssets\Schemas;
 
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -47,18 +46,6 @@ class ToolAssetForm
                     ])
                     ->default('available')
                     ->required(),
-                Select::make('ownership_type')
-                    ->label('Kepemilikan')
-                    ->options([
-                        'owned' => 'Milik Sendiri (Owned)',
-                        'rented' => 'Sewa Vendor (Rented)',
-                    ])
-                    ->default('owned')
-                    ->required()
-                    ->live(),
-                DatePicker::make('rental_end_date')
-                    ->label('Tanggal Akhir Sewa')
-                    ->visible(fn ($get) => $get('ownership_type') === 'rented'),
                 Textarea::make('condition_note')
                     ->label('Catatan Kondisi Fisik')
                     ->rows(3)

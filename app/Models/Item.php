@@ -44,7 +44,10 @@ class Item extends Model
     public function getTotalStockAttribute(): int
     {
         if ($this->type === 'tool') {
-            return $this->toolAssets()->where('current_status', 'available')->count();
+            return $this->toolAssets()
+                ->where('ownership_type', 'owned')
+                ->where('current_status', 'available')
+                ->count();
         }
 
         return $this->consumableStocks()->sum('quantity');

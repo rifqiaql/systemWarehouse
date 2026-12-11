@@ -13,17 +13,9 @@ class ToolAsset extends Model
         'asset_tag',
         'serial_number',
         'ownership_type',
-        'rental_end_date',
         'current_status',
         'condition_note',
     ];
-
-    protected function casts(): array
-    {
-        return [
-            'rental_end_date' => 'date',
-        ];
-    }
 
     public function item(): BelongsTo
     {

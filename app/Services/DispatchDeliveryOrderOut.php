@@ -32,7 +32,7 @@ class DispatchDeliveryOrderOut
 
             foreach ($toolIds as $toolId) {
                 $asset = ToolAsset::query()->lockForUpdate()->find($toolId);
-                if (! $asset || $asset->current_status !== 'available' || $asset->current_warehouse_id != $record->source_warehouse_id) {
+                if (! $asset || $asset->ownership_type !== 'owned' || $asset->current_status !== 'available' || $asset->current_warehouse_id != $record->source_warehouse_id) {
                     throw ValidationException::withMessages([
                         'toolItems' => 'Unit alat harus berstatus tersedia di gudang asal yang dipilih.',
                     ]);

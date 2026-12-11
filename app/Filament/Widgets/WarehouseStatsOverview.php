@@ -16,10 +16,11 @@ class WarehouseStatsOverview extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $totalTools = ToolAsset::count();
-        $availableTools = ToolAsset::where('current_status', 'available')->count();
-        $inUseTools = ToolAsset::where('current_status', 'in_use')->count();
-        $maintenanceTools = ToolAsset::where('current_status', 'maintenance')->count();
+        $ownedTools = ToolAsset::where('ownership_type', 'owned');
+        $totalTools = (clone $ownedTools)->count();
+        $availableTools = (clone $ownedTools)->where('current_status', 'available')->count();
+        $inUseTools = (clone $ownedTools)->where('current_status', 'in_use')->count();
+        $maintenanceTools = (clone $ownedTools)->where('current_status', 'maintenance')->count();
 
         $activeDeliveries = DeliveryOrderOut::whereIn('status', ['dispatched', 'partially_returned'])->count();
 

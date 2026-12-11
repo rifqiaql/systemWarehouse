@@ -213,7 +213,6 @@ class DatabaseSeeder extends Seeder
         // Mesin Las
         ToolAsset::create(['item_id' => $toolItems[0]->id, 'current_warehouse_id' => $gudangUtama->id, 'asset_tag' => 'AST-WLD-001', 'serial_number' => 'WLD-SN-2024-001', 'ownership_type' => 'owned', 'current_status' => 'available']);
         ToolAsset::create(['item_id' => $toolItems[0]->id, 'current_warehouse_id' => $gudangUtama->id, 'asset_tag' => 'AST-WLD-002', 'serial_number' => 'WLD-SN-2024-002', 'ownership_type' => 'owned', 'current_status' => 'available']);
-        ToolAsset::create(['item_id' => $toolItems[0]->id, 'current_warehouse_id' => $gudangUtama2->id, 'asset_tag' => 'AST-WLD-003', 'serial_number' => 'WLD-SN-2024-003', 'ownership_type' => 'rented', 'rental_end_date' => '2025-06-30', 'current_status' => 'available']);
         ToolAsset::create(['item_id' => $toolItems[0]->id, 'current_warehouse_id' => null, 'asset_tag' => 'AST-WLD-004', 'serial_number' => 'WLD-SN-2024-004', 'ownership_type' => 'owned', 'current_status' => 'in_use']);
 
         // Gerinda Tangan
@@ -225,7 +224,6 @@ class DatabaseSeeder extends Seeder
 
         // Bor Magnet
         ToolAsset::create(['item_id' => $toolItems[2]->id, 'current_warehouse_id' => $gudangUtama->id, 'asset_tag' => 'AST-MAG-001', 'serial_number' => 'MAG-SN-001', 'ownership_type' => 'owned', 'current_status' => 'available']);
-        ToolAsset::create(['item_id' => $toolItems[2]->id, 'current_warehouse_id' => $gudangUtama2->id, 'asset_tag' => 'AST-MAG-002', 'serial_number' => 'MAG-SN-002', 'ownership_type' => 'rented', 'rental_end_date' => '2025-03-31', 'current_status' => 'available']);
 
         // Chain Block
         ToolAsset::create(['item_id' => $toolItems[3]->id, 'current_warehouse_id' => $gudangUtama->id, 'asset_tag' => 'AST-CHN-001', 'serial_number' => 'CHN-SN-001', 'ownership_type' => 'owned', 'current_status' => 'available']);

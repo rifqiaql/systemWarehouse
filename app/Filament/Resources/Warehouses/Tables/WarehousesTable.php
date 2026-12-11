@@ -44,7 +44,10 @@ class WarehousesTable
                     ->badge()
                     ->color('success')
                     ->getStateUsing(function ($record) {
-                        return $record->toolAssets()->where('current_status', 'available')->count();
+                        return $record->toolAssets()
+                            ->where('ownership_type', 'owned')
+                            ->where('current_status', 'available')
+                            ->count();
                     }),
                 TextColumn::make('consumable_types_count')
                     ->label('Jenis Consumable')

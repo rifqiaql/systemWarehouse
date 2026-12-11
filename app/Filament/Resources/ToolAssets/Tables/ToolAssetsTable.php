@@ -33,19 +33,6 @@ class ToolAssetsTable
                     ->label('Gudang Saat Ini')
                     ->default('Di Luar / Site Proyek')
                     ->sortable(),
-                TextColumn::make('ownership_type')
-                    ->label('Kepemilikan')
-                    ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'owned' => 'success',
-                        'rented' => 'warning',
-                        default => 'gray',
-                    })
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'owned' => 'Milik Sendiri',
-                        'rented' => 'Sewa Vendor',
-                        default => $state,
-                    }),
                 TextColumn::make('current_status')
                     ->label('Status')
                     ->badge()
@@ -83,12 +70,6 @@ class ToolAssetsTable
                 SelectFilter::make('current_warehouse_id')
                     ->label('Gudang')
                     ->relationship('currentWarehouse', 'name'),
-                SelectFilter::make('ownership_type')
-                    ->label('Kepemilikan')
-                    ->options([
-                        'owned' => 'Milik Sendiri',
-                        'rented' => 'Sewa Vendor',
-                    ]),
             ])
             ->recordActions([
                 EditAction::make(),

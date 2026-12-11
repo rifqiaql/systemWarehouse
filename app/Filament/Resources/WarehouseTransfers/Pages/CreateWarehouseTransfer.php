@@ -7,6 +7,7 @@ use App\Models\ConsumableStock;
 use App\Models\ToolAsset;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CreateWarehouseTransfer extends CreateRecord
 {
@@ -17,6 +18,23 @@ class CreateWarehouseTransfer extends CreateRecord
         return $this->getResource()::getUrl('index');
     }
 
+    protected function beforeCreate(): void
+    {
+        $sourceWarehouseId = $this->data['source_warehouse_id'] ?? null;
+
+        foreach ($this->data['toolItems'] ?? [] as $toolItem) {
+            $asset = ToolAsset::query()->find($toolItem['tool_asset_id'] ?? null);
+
+            if (! $asset || $asset->ownership_type !== 'owned'
+                || $asset->current_status !== 'available'
+                || (int) $asset->current_warehouse_id !== (int) $sourceWarehouseId) {
+                throw ValidationException::withMessages([
+                    'toolItems' => 'Mutasi hanya dapat menggunakan unit milik perusahaan yang tersedia di gudang asal.',
+                ]);
+            }
+        }
+    }
+
     protected function afterCreate(): void
     {
         DB::transaction(function () {
@@ -24,7 +42,9 @@ class CreateWarehouseTransfer extends CreateRecord
 
             // 1. Mutasi Lokasi Alat & Mesin
             foreach ($record->toolItems as $toolItem) {
-                $toolAsset = ToolAsset::find($toolItem->tool_asset_id);
+                $toolAsset = ToolAsset::query()
+                    ->where('ownership_type', 'owned')
+                    ->find($toolItem->tool_asset_id);
                 if ($toolAsset) {
                     $toolAsset->update([
                         'current_warehouse_id' => $record->destination_warehouse_id,

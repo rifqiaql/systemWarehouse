@@ -16,7 +16,9 @@ class ToolAssetsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->where('current_status', 'available'))
+            ->modifyQueryUsing(fn (Builder $query) => $query
+                ->where('current_status', 'available')
+                ->where('ownership_type', 'owned'))
             ->columns([
                 TextColumn::make('asset_tag')
                     ->label('Asset Tag')
@@ -29,14 +31,6 @@ class ToolAssetsRelationManager extends RelationManager
                 TextColumn::make('serial_number')
                     ->label('Serial Number')
                     ->toggleable(),
-                TextColumn::make('ownership_type')
-                    ->label('Kepemilikan')
-                    ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'owned' => 'success',
-                        'rented' => 'warning',
-                        default => 'gray',
-                    }),
                 TextColumn::make('current_status')
                     ->label('Status')
                     ->badge()
