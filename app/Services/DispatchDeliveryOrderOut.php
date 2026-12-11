@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ConsumableStock;
 use App\Models\DeliveryOrderOut;
+use App\Models\Project;
 use App\Models\ToolAsset;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,6 +17,15 @@ class DispatchDeliveryOrderOut
             $record = DeliveryOrderOut::query()
                 ->lockForUpdate()
                 ->findOrFail($deliveryOrderOut->getKey());
+
+            if ($record->project_sequence === null) {
+                $project = Project::query()->lockForUpdate()->findOrFail($record->project_id);
+                $nextSequence = (DeliveryOrderOut::query()
+                    ->where('project_id', $project->id)
+                    ->max('project_sequence') ?? 0) + 1;
+
+                $record->update(['project_sequence' => $nextSequence]);
+            }
 
             $toolIds = $record->toolItems()->orderBy('tool_asset_id')->pluck('tool_asset_id');
             if ($toolIds->count() !== $toolIds->unique()->count()) {

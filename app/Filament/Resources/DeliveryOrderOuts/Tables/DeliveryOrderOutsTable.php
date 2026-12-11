@@ -12,6 +12,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 
 class DeliveryOrderOutsTable
@@ -25,6 +26,10 @@ class DeliveryOrderOutsTable
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
+                TextColumn::make('project_sequence')
+                    ->label('Urutan Proyek')
+                    ->formatStateUsing(fn (?int $state): string => $state ? "DO ke-{$state}" : '-')
+                    ->sortable(),
                 TextColumn::make('sourceWarehouse.name')
                     ->label('Gudang Asal')
                     ->sortable(),
@@ -193,6 +198,13 @@ class DeliveryOrderOutsTable
                     ->url(fn ($record) => route('pdf.delivery-order-out', $record))
                     ->openUrlInNewTab(),
             ])
-            ->defaultSort('do_date', 'desc');
+            ->groups([
+                Group::make('project.name')
+                    ->label('Proyek')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn ($record): string => $record->project?->name ?? 'Tanpa Proyek'),
+            ])
+            ->defaultGroup('project.name')
+            ->defaultSort('project_sequence', 'asc');
     }
 }

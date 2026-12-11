@@ -14,6 +14,7 @@ class DeliveryOrderOut extends Model
         'do_number',
         'source_warehouse_id',
         'project_id',
+        'project_sequence',
         'dispatcher_user_id',
         'recipient_name',
         'do_date',
@@ -28,6 +29,7 @@ class DeliveryOrderOut extends Model
     {
         return [
             'do_date' => 'date',
+            'project_sequence' => 'integer',
             'closed_at' => 'datetime',
         ];
     }

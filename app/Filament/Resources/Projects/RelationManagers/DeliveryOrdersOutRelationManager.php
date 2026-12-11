@@ -21,6 +21,10 @@ class DeliveryOrdersOutRelationManager extends RelationManager
                     ->label('No. Surat Jalan')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('project_sequence')
+                    ->label('Urutan DO')
+                    ->formatStateUsing(fn (?int $state): string => $state ? "DO ke-{$state}" : '-')
+                    ->sortable(),
                 TextColumn::make('sourceWarehouse.name')
                     ->label('Gudang Asal'),
                 TextColumn::make('recipient_name')

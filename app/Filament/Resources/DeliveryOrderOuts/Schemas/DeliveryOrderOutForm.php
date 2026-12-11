@@ -42,6 +42,7 @@ class DeliveryOrderOutForm
                             ->relationship('project', 'name')
                             ->searchable()
                             ->preload()
+                            ->disabled(fn ($record) => $record !== null)
                             ->required(),
                         DatePicker::make('do_date')
                             ->label('Tanggal Pengiriman')
