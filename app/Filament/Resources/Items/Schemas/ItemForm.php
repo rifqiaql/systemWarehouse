@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Items\Schemas;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use App\Models\Item;
 use Filament\Schemas\Schema;
 
 class ItemForm
@@ -29,6 +30,8 @@ class ItemForm
                         'tool' => 'Tool / Equipment (Alat & Mesin)',
                     ])
                     ->required()
+                    ->disabled(fn (?Item $record): bool => $record?->hasOperationalRecords() ?? false)
+                    ->helperText('Tipe terkunci setelah item dipakai pada stok atau transaksi agar histori tetap konsisten.')
                     ->live(),
                 TextInput::make('unit')
                     ->label('Satuan')

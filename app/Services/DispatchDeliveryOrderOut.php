@@ -51,6 +51,7 @@ class DispatchDeliveryOrderOut
                 $asset->update([
                     'current_status' => 'in_use',
                     'current_warehouse_id' => null,
+                    'current_project_id' => $record->project_id,
                 ]);
             }
 

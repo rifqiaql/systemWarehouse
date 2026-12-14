@@ -56,6 +56,8 @@ class GoodsReceiptsTable
                     ->label('Gudang Penerima')
                     ->relationship('warehouse', 'name'),
             ])
+            ->recordAction('view')
+            ->recordUrl(null)
             ->recordActions([
                 ViewAction::make()
                     ->label('Detail')

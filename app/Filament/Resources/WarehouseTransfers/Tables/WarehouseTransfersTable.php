@@ -2,10 +2,6 @@
 
 namespace App\Filament\Resources\WarehouseTransfers\Tables;
 
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -57,15 +53,8 @@ class WarehouseTransfersTable
                     ->label('Gudang Tujuan')
                     ->relationship('destinationWarehouse', 'name'),
             ])
-            ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
-            ])
+            ->recordActions([])
+            ->toolbarActions([])
             ->defaultSort('transfer_date', 'desc');
     }
 }

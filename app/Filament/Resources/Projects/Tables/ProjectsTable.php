@@ -8,6 +8,9 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -58,7 +61,23 @@ class ProjectsTable
                     ->label('Klien')
                     ->relationship('client', 'name'),
             ])
+            ->recordAction('view')
+            ->recordUrl(null)
             ->recordActions([
+                ViewAction::make()
+                    ->label('Detail')
+                    ->infolist([
+                        Section::make('Informasi Proyek')
+                            ->columns(2)
+                            ->schema([
+                                TextEntry::make('project_code')->label('Kode Proyek'),
+                                TextEntry::make('name')->label('Nama Proyek'),
+                                TextEntry::make('client.name')->label('Klien')->placeholder('-'),
+                                TextEntry::make('location')->label('Lokasi')->placeholder('-'),
+                                TextEntry::make('year')->label('Tahun'),
+                                TextEntry::make('status')->label('Status')->badge(),
+                            ]),
+                    ]),
                 Action::make('export_usage')
                     ->label('Laporan Excel (.xlsx)')
                     ->icon(Heroicon::OutlinedDocumentArrowDown)

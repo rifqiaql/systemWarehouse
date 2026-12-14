@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\WarehouseTransfers;
 
 use App\Filament\Resources\WarehouseTransfers\Pages\CreateWarehouseTransfer;
-use App\Filament\Resources\WarehouseTransfers\Pages\EditWarehouseTransfer;
 use App\Filament\Resources\WarehouseTransfers\Pages\ListWarehouseTransfers;
 use App\Filament\Resources\WarehouseTransfers\Schemas\WarehouseTransferForm;
 use App\Filament\Resources\WarehouseTransfers\Tables\WarehouseTransfersTable;
@@ -46,7 +45,6 @@ class WarehouseTransferResource extends Resource
         return [
             'index' => ListWarehouseTransfers::route('/'),
             'create' => CreateWarehouseTransfer::route('/create'),
-            'edit' => EditWarehouseTransfer::route('/{record}/edit'),
         ];
     }
 }

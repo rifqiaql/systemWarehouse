@@ -137,6 +137,7 @@ class DeliveryOrderOutForm
                                                 return $label;
                                             })
                                             ->searchable()
+                                            ->disableOptionsWhenSelectedInSiblingRepeaterItems()
                                             ->required(),
                                     ])
                                     ->defaultItems(0),

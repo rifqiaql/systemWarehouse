@@ -95,6 +95,8 @@ class DeliveryOrderOutsTable
                     ->label('Proyek')
                     ->relationship('project', 'name'),
             ])
+            ->recordAction('view')
+            ->recordUrl(null)
             ->recordActions([
                 ViewAction::make()
                     ->label('Detail')

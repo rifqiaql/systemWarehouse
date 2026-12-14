@@ -4,9 +4,9 @@ namespace App\Filament\Resources\WarehouseTransfers\Pages;
 
 use App\Filament\Resources\WarehouseTransfers\WarehouseTransferResource;
 use App\Models\ConsumableStock;
+use App\Models\Item;
 use App\Models\ToolAsset;
 use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class CreateWarehouseTransfer extends CreateRecord
@@ -18,63 +18,92 @@ class CreateWarehouseTransfer extends CreateRecord
         return $this->getResource()::getUrl('index');
     }
 
-    protected function beforeCreate(): void
+    protected function afterCreate(): void
     {
-        $sourceWarehouseId = $this->data['source_warehouse_id'] ?? null;
+        $record = $this->record;
 
-        foreach ($this->data['toolItems'] ?? [] as $toolItem) {
-            $asset = ToolAsset::query()->find($toolItem['tool_asset_id'] ?? null);
+        // Filament's create transaction includes the record and its relationship rows.
+        // Throwing here rolls all of them back together with the stock updates.
+        $assetIds = $record->toolItems()->orderBy('tool_asset_id')->pluck('tool_asset_id');
+        if ($assetIds->count() !== $assetIds->unique()->count()) {
+            throw ValidationException::withMessages([
+                'toolItems' => 'Unit alat yang sama hanya boleh dicantumkan satu kali dalam mutasi.',
+            ]);
+        }
 
+        $lines = $record->consumableItems()->orderBy('item_id')->get();
+        if ($assetIds->isEmpty() && $lines->isEmpty()) {
+            throw ValidationException::withMessages([
+                'toolItems' => 'Mutasi harus memiliki setidaknya satu alat atau material.',
+            ]);
+        }
+
+        $quantities = $lines->groupBy('item_id')->map(fn ($items) => $items->sum('quantity'))->sortKeys();
+        if ($quantities->contains(fn ($quantity) => (int) $quantity < 1)) {
+            throw ValidationException::withMessages([
+                'consumableItems' => 'Jumlah material yang dimutasi harus lebih besar dari nol.',
+            ]);
+        }
+
+        foreach ($assetIds as $assetId) {
+            $asset = ToolAsset::query()->lockForUpdate()->find($assetId);
             if (! $asset || $asset->ownership_type !== 'owned'
                 || $asset->current_status !== 'available'
-                || (int) $asset->current_warehouse_id !== (int) $sourceWarehouseId) {
+                || (int) $asset->current_warehouse_id !== (int) $record->source_warehouse_id) {
                 throw ValidationException::withMessages([
-                    'toolItems' => 'Mutasi hanya dapat menggunakan unit milik perusahaan yang tersedia di gudang asal.',
+                    'toolItems' => 'Mutasi hanya dapat memakai unit milik perusahaan yang tersedia di gudang asal.',
                 ]);
             }
         }
-    }
 
-    protected function afterCreate(): void
-    {
-        DB::transaction(function () {
-            $record = $this->record;
-
-            // 1. Mutasi Lokasi Alat & Mesin
-            foreach ($record->toolItems as $toolItem) {
-                $toolAsset = ToolAsset::query()
-                    ->where('ownership_type', 'owned')
-                    ->find($toolItem->tool_asset_id);
-                if ($toolAsset) {
-                    $toolAsset->update([
-                        'current_warehouse_id' => $record->destination_warehouse_id,
-                    ]);
-                }
+        $sourceStocks = collect();
+        foreach ($quantities as $itemId => $quantity) {
+            $item = Item::query()->lockForUpdate()->find($itemId);
+            if (! $item || $item->type !== 'consumable') {
+                throw ValidationException::withMessages([
+                    'consumableItems' => 'Mutasi material hanya menerima item bertipe consumable.',
+                ]);
             }
 
-            // 2. Mutasi Stok Consumable
-            foreach ($record->consumableItems as $consumableItem) {
-                // Kurangi dari gudang asal
-                $sourceStock = ConsumableStock::where('warehouse_id', $record->source_warehouse_id)
-                    ->where('item_id', $consumableItem->item_id)
-                    ->first();
+            $stock = ConsumableStock::query()
+                ->where('warehouse_id', $record->source_warehouse_id)
+                ->where('item_id', $itemId)
+                ->lockForUpdate()
+                ->first();
 
-                if ($sourceStock) {
-                    $sourceStock->decrement('quantity', $consumableItem->quantity);
-                }
-
-                // Tambahkan ke gudang tujuan
-                $destStock = ConsumableStock::firstOrCreate(
-                    [
-                        'warehouse_id' => $record->destination_warehouse_id,
-                        'item_id' => $consumableItem->item_id,
-                    ],
-                    [
-                        'quantity' => 0,
-                    ]
-                );
-                $destStock->increment('quantity', $consumableItem->quantity);
+            if (! $stock || $stock->quantity < $quantity) {
+                throw ValidationException::withMessages([
+                    'consumableItems' => 'Stok gudang asal tidak mencukupi untuk salah satu material.',
+                ]);
             }
-        });
+
+            $sourceStocks->put($itemId, $stock);
+        }
+
+        foreach ($assetIds as $assetId) {
+            ToolAsset::query()->whereKey($assetId)->update([
+                'current_warehouse_id' => $record->destination_warehouse_id,
+                'current_project_id' => null,
+            ]);
+        }
+
+        foreach ($quantities as $itemId => $quantity) {
+            $sourceStocks->get($itemId)->decrement('quantity', $quantity);
+
+            ConsumableStock::query()->insertOrIgnore([
+                'item_id' => $itemId,
+                'warehouse_id' => $record->destination_warehouse_id,
+                'quantity' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            ConsumableStock::query()
+                ->where('warehouse_id', $record->destination_warehouse_id)
+                ->where('item_id', $itemId)
+                ->lockForUpdate()
+                ->firstOrFail()
+                ->increment('quantity', $quantity);
+        }
     }
 }

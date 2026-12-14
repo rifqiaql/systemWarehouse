@@ -67,11 +67,13 @@ class ProcessDeliveryOrderReturn
                     'good' => [
                         'current_status' => 'available',
                         'current_warehouse_id' => $record->destination_warehouse_id,
+                        'current_project_id' => null,
                         'condition_note' => $returnLine->condition_note ?: $asset->condition_note,
                     ],
                     'maintenance' => [
                         'current_status' => 'maintenance',
                         'current_warehouse_id' => $record->destination_warehouse_id,
+                        'current_project_id' => null,
                         'condition_note' => $returnLine->condition_note ?: 'Perlu perbaikan setelah kembali dari proyek',
                     ],
                     'lost' => [

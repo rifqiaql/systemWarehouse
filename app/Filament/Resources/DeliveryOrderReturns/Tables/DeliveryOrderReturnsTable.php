@@ -69,6 +69,8 @@ class DeliveryOrderReturnsTable
                     ->label('Gudang Penerima')
                     ->relationship('destinationWarehouse', 'name'),
             ])
+            ->recordAction('view')
+            ->recordUrl(null)
             ->recordActions([
                 ViewAction::make()
                     ->label('Detail')

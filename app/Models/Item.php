@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Item extends Model
 {
@@ -41,6 +42,16 @@ class Item extends Model
     public function doOutConsumableItems(): HasMany
     {
         return $this->hasMany(DoOutConsumableItem::class);
+    }
+
+    public function hasOperationalRecords(): bool
+    {
+        return $this->consumableStocks()->exists()
+            || $this->toolAssets()->exists()
+            || $this->doOutConsumableItems()->exists()
+            || DB::table('goods_receipt_consumable_items')->where('item_id', $this->id)->exists()
+            || DB::table('goods_receipt_tool_items')->where('item_id', $this->id)->exists()
+            || DB::table('warehouse_transfer_consumables')->where('item_id', $this->id)->exists();
     }
 
     /**

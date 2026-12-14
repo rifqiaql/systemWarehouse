@@ -2,11 +2,15 @@
 
 namespace App\Filament\Resources\Warehouses\RelationManagers;
 
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\EditAction;
+use App\Services\AdjustConsumableStock;
+use App\Models\Item;
+use Filament\Actions\Action;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -64,11 +68,76 @@ class ConsumableStocksRelationManager extends RelationManager
                     ->sortable(),
             ])
             ->headerActions([
-                CreateAction::make()->label('Tambah Stok Manual'),
+                Action::make('adjustStock')
+                    ->label('Penyesuaian Stok')
+                    ->schema([
+                        Select::make('item_id')
+                            ->label('Material')
+                            ->options(fn () => Item::query()->where('type', 'consumable')->orderBy('name')->pluck('name', 'id'))
+                            ->searchable()
+                            ->required(),
+                        TextInput::make('quantity_change')
+                            ->label('Perubahan Jumlah')
+                            ->numeric()
+                            ->integer()
+                            ->rule('not_in:0')
+                            ->required()
+                            ->helperText('Angka positif menambah stok; angka negatif mengurangi stok.'),
+                        Textarea::make('reason')
+                            ->label('Alasan Penyesuaian')
+                            ->required()
+                            ->maxLength(2000)
+                            ->placeholder('Contoh: Koreksi hasil stock opname.'),
+                    ])
+                    ->action(function (array $data): void {
+                        app(AdjustConsumableStock::class)->handle(
+                            (int) $this->getOwnerRecord()->getKey(),
+                            (int) $data['item_id'],
+                            (int) auth()->id(),
+                            $data,
+                        );
+                    }),
             ])
             ->recordActions([
-                EditAction::make()->label('Ubah Stok'),
-                DeleteAction::make(),
+                Action::make('adjustStock')
+                    ->label('Penyesuaian Stok')
+                    ->schema([
+                        TextInput::make('quantity_change')
+                            ->label('Perubahan Jumlah')
+                            ->numeric()
+                            ->integer()
+                            ->rule('not_in:0')
+                            ->required()
+                            ->helperText('Gunakan angka positif untuk menambah dan negatif untuk mengurangi.'),
+                        Textarea::make('reason')
+                            ->label('Alasan Penyesuaian')
+                            ->required()
+                            ->maxLength(2000)
+                            ->placeholder('Contoh: Koreksi hasil stock opname 14 Des 2026.'),
+                    ])
+                    ->action(function ($record, array $data): void {
+                        app(AdjustConsumableStock::class)->handle(
+                            (int) $record->warehouse_id,
+                            (int) $record->item_id,
+                            (int) auth()->id(),
+                            $data,
+                        );
+                    }),
+                ViewAction::make()
+                    ->label('Riwayat Penyesuaian')
+                    ->infolist([
+                        RepeatableEntry::make('adjustments')
+                            ->columns(4)
+                            ->placeholder('Belum ada penyesuaian manual.')
+                            ->schema([
+                                TextEntry::make('created_at')->label('Waktu')->dateTime('d M Y H:i'),
+                                TextEntry::make('user.name')->label('Petugas'),
+                                TextEntry::make('quantity_change')->label('Perubahan')->badge(),
+                                TextEntry::make('reason')->label('Alasan')->columnSpanFull(),
+                                TextEntry::make('quantity_before')->label('Sebelum'),
+                                TextEntry::make('quantity_after')->label('Sesudah'),
+                            ]),
+                    ]),
             ])
             ->defaultSort('item_id');
     }

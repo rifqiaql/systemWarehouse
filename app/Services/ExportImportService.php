@@ -158,22 +158,34 @@ class ExportImportService
 
             $itemCode = trim($row[0]);
             $name = trim($row[1]);
-            $type = strtolower(trim($row[2] ?? 'consumable'));
-            $type = in_array($type, ['tool', 'alat']) ? 'tool' : 'consumable';
+            $rawType = strtolower(trim($row[2] ?? 'consumable'));
+            if (! in_array($rawType, ['tool', 'alat', 'consumable', 'consumable (bahan habis pakai)'], true)) {
+                continue;
+            }
+            $type = in_array($rawType, ['tool', 'alat'], true) ? 'tool' : 'consumable';
             $unit = trim($row[3] ?? 'Pcs');
             $minStock = isset($row[4]) ? (int) $row[4] : 0;
             $description = trim($row[5] ?? '');
 
-            Item::updateOrCreate(
-                ['item_code' => $itemCode],
-                [
+            $item = Item::query()->where('item_code', $itemCode)->first();
+            if ($item) {
+                $item->fill([
+                    'name' => $name,
+                    'type' => $item->type !== $type && $item->hasOperationalRecords() ? $item->type : $type,
+                    'unit' => $unit,
+                    'minimum_stock' => $minStock,
+                    'description' => $description,
+                ])->save();
+            } else {
+                Item::query()->create([
+                    'item_code' => $itemCode,
                     'name' => $name,
                     'type' => $type,
                     'unit' => $unit,
                     'minimum_stock' => $minStock,
                     'description' => $description,
-                ]
-            );
+                ]);
+            }
 
             $count++;
         }

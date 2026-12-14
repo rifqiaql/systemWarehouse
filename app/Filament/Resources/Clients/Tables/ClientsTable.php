@@ -6,6 +6,9 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -35,7 +38,21 @@ class ClientsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([])
+            ->recordAction('view')
+            ->recordUrl(null)
             ->recordActions([
+                ViewAction::make()
+                    ->label('Detail')
+                    ->infolist([
+                        Section::make('Informasi Klien')
+                            ->columns(2)
+                            ->schema([
+                                TextEntry::make('name')->label('Nama PT / Klien'),
+                                TextEntry::make('contact_person')->label('Contact Person')->placeholder('-'),
+                                TextEntry::make('phone')->label('Telepon')->placeholder('-'),
+                                TextEntry::make('address')->label('Alamat')->placeholder('-')->columnSpanFull(),
+                            ]),
+                    ]),
                 EditAction::make(),
                 DeleteAction::make(),
             ])

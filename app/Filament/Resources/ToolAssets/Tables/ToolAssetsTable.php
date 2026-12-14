@@ -2,9 +2,6 @@
 
 namespace App\Filament\Resources\ToolAssets\Tables;
 
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Actions\Action;
@@ -25,6 +22,7 @@ class ToolAssetsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['item', 'currentWarehouse', 'currentProject']))
             ->columns([
                 TextColumn::make('asset_tag')
                     ->label('Asset Tag')
@@ -43,6 +41,10 @@ class ToolAssetsTable
                     ->label('Gudang Saat Ini')
                     ->default('Di Luar / Site Proyek')
                     ->sortable(),
+                TextColumn::make('currentProject.name')
+                    ->label('Proyek Aktif')
+                    ->placeholder('—')
+                    ->toggleable(),
                 TextColumn::make('current_status')
                     ->label('Status')
                     ->badge()
@@ -81,6 +83,8 @@ class ToolAssetsTable
                     ->label('Gudang')
                     ->relationship('currentWarehouse', 'name'),
             ])
+            ->recordAction('view')
+            ->recordUrl(null)
             ->recordActions([
                 ViewAction::make()
                     ->label('Detail / Riwayat')
@@ -93,6 +97,7 @@ class ToolAssetsTable
                                 TextEntry::make('item.name')->label('Nama Alat / Mesin'),
                                 TextEntry::make('serial_number')->label('Nomor Seri')->placeholder('-'),
                                 TextEntry::make('currentWarehouse.name')->label('Lokasi Gudang')->placeholder('Di luar gudang / site'),
+                                TextEntry::make('currentProject.name')->label('Proyek Aktif')->placeholder('—'),
                                 TextEntry::make('current_status')->label('Status')->badge(),
                                 TextEntry::make('condition_note')->label('Catatan Kondisi')->placeholder('-')->columnSpanFull(),
                             ]),
@@ -154,12 +159,7 @@ class ToolAssetsTable
                     ->visible(fn ($record): bool => (bool) $record->current_warehouse_id
                         && in_array($record->current_status, ['available', 'maintenance'], true)),
                 EditAction::make(),
-                DeleteAction::make(),
             ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
-            ]);
+            ->toolbarActions([]);
     }
 }

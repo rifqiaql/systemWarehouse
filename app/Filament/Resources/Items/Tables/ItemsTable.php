@@ -5,8 +5,6 @@ namespace App\Filament\Resources\Items\Tables;
 use App\Services\ExportImportService;
 use App\Models\Item;
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -110,6 +108,8 @@ class ItemsTable
                             ->send();
                     }),
             ])
+            ->recordAction('view')
+            ->recordUrl(null)
             ->recordActions([
                 ViewAction::make()
                     ->label('Lokasi & Kondisi')
@@ -173,13 +173,10 @@ class ItemsTable
                             ]),
                     ]),
                 EditAction::make(),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->visible(fn (Item $record): bool => ! $record->hasOperationalRecords()),
             ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
-            ]);
+            ->toolbarActions([]);
     }
 
     private static function assetConditionSummary(Item $item): string
