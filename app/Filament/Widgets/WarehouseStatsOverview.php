@@ -23,6 +23,7 @@ class WarehouseStatsOverview extends StatsOverviewWidget
         $maintenanceTools = (clone $ownedTools)->where('current_status', 'maintenance')->count();
 
         $activeDeliveries = DeliveryOrderOut::whereIn('status', ['dispatched', 'partially_returned'])->count();
+        $completedDeliveries = DeliveryOrderOut::whereIn('status', ['fully_returned', 'closed'])->count();
 
         // Critical consumable count (stock < minimum_stock)
         $criticalConsumables = Item::where('type', 'consumable')->get()->filter->is_low_stock->count();
@@ -44,9 +45,14 @@ class WarehouseStatsOverview extends StatsOverviewWidget
                 ->color($maintenanceTools > 0 ? 'warning' : 'gray'),
 
             Stat::make('Surat Jalan DO Aktif', "{$activeDeliveries} Pengiriman")
-                ->description('Belum kembali lengkap')
+                ->description('Masih di site atau kembali sebagian')
                 ->descriptionIcon(Heroicon::OutlinedTruck)
                 ->color('primary'),
+
+            Stat::make('DO Selesai', "{$completedDeliveries} Pengiriman")
+                ->description('Kembali lengkap atau penyelesaian sudah dicatat')
+                ->descriptionIcon(Heroicon::OutlinedCheckCircle)
+                ->color('success'),
 
             Stat::make('Material Stok Kritis', "{$criticalConsumables} Item")
                 ->description('Di bawah batas minimum')

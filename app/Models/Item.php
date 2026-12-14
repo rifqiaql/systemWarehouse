@@ -33,6 +33,11 @@ class Item extends Model
         return $this->hasMany(ToolAsset::class);
     }
 
+    public function ownedToolAssets(): HasMany
+    {
+        return $this->toolAssets()->where('ownership_type', 'owned');
+    }
+
     public function doOutConsumableItems(): HasMany
     {
         return $this->hasMany(DoOutConsumableItem::class);

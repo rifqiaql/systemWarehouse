@@ -132,8 +132,8 @@
             <td>: {{ $do->project?->client?->name ?? '-' }}</td>
         </tr>
         <tr>
-            <td class="meta-label">Lokasi Proyek</td>
-            <td>: {{ $do->project?->location ?? '-' }}</td>
+            <td class="meta-label">Lokasi Pengiriman</td>
+            <td>: {{ $do->delivery_location ?: ($do->project?->location ?? '-') }}</td>
             <td class="meta-label">PIC Penerima</td>
             <td>: <strong>{{ $do->recipient_name }}</strong></td>
         </tr>

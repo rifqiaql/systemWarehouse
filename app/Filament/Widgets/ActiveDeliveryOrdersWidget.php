@@ -34,6 +34,9 @@ class ActiveDeliveryOrdersWidget extends TableWidget
                     ->label('Gudang Asal'),
                 TextColumn::make('project.name')
                     ->label('Proyek Tujuan'),
+                TextColumn::make('delivery_location')
+                    ->label('Lokasi Tujuan')
+                    ->limit(35),
                 TextColumn::make('recipient_name')
                     ->label('PIC Penerima'),
                 TextColumn::make('do_date')

@@ -15,6 +15,7 @@ class DeliveryOrderOut extends Model
         'source_warehouse_id',
         'project_id',
         'project_sequence',
+        'delivery_location',
         'dispatcher_user_id',
         'recipient_name',
         'do_date',

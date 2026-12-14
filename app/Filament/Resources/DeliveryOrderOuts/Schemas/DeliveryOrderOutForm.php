@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\DeliveryOrderOuts\Schemas;
 
 use App\Models\ConsumableStock;
+use App\Models\Project;
 use App\Models\ToolAsset;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
@@ -11,6 +12,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
 class DeliveryOrderOutForm
@@ -42,8 +44,18 @@ class DeliveryOrderOutForm
                             ->relationship('project', 'name')
                             ->searchable()
                             ->preload()
+                            ->live()
+                            ->afterStateUpdated(function ($state, Set $set): void {
+                                $set('delivery_location', Project::query()->find($state)?->location ?? '');
+                            })
                             ->disabled(fn ($record) => $record !== null)
                             ->required(),
+                        TextInput::make('delivery_location')
+                            ->label('Lokasi Pengiriman / Site')
+                            ->helperText('Terisi dari lokasi proyek. Ubah jika titik bongkar/penerimaan berbeda.')
+                            ->required()
+                            ->maxLength(255)
+                            ->disabled(fn ($record) => $record !== null),
                         DatePicker::make('do_date')
                             ->label('Tanggal Pengiriman')
                             ->default(now())

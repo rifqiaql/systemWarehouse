@@ -37,6 +37,11 @@ class DeliveryOrderOutsTable
                     ->label('Proyek')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('delivery_location')
+                    ->label('Lokasi Tujuan')
+                    ->searchable()
+                    ->limit(40)
+                    ->toggleable(),
                 TextColumn::make('recipient_name')
                     ->label('Penerima Site')
                     ->searchable(),
@@ -111,6 +116,7 @@ class DeliveryOrderOutsTable
                                     }),
                                 TextEntry::make('sourceWarehouse.name')->label('Gudang Asal'),
                                 TextEntry::make('project.name')->label('Proyek Tujuan'),
+                                TextEntry::make('delivery_location')->label('Lokasi Pengiriman')->placeholder('-')->columnSpanFull(),
                                 TextEntry::make('do_date')->label('Tanggal Pengiriman')->date('d M Y'),
                                 TextEntry::make('recipient_name')->label('Penerima'),
                                 TextEntry::make('dispatcher.name')->label('Petugas Pengirim'),
