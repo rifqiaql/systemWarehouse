@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 
 return new class extends Migration
 {
@@ -27,7 +26,7 @@ return new class extends Migration
         }
 
         if ($nonEmpty !== []) {
-            throw new RuntimeException(
+            throw new \RuntimeException(
                 'Legacy per-unit asset tables contain data and were not dropped: ' . implode(', ', $nonEmpty)
             );
         }
@@ -39,7 +38,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new RuntimeException(
+        throw new \RuntimeException(
             'This migration permanently removes the deprecated per-unit asset schema. Restore it from a database backup if needed.'
         );
     }

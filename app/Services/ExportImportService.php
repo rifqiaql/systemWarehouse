@@ -261,6 +261,7 @@ class ExportImportService
             $sheet->getRowDimension(5)->setRowHeight(20);
             $sheet->getRowDimension(6)->setRowHeight(20);
 
+            $currRow = 8;
             $doOutIds = $project->deliveryOrdersOut()->pluck('id');
             // ==========================================
             // 3. SECTION: MATERIAL QUANTITY HISTORY

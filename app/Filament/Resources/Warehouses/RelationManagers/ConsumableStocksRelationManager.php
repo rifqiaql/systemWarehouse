@@ -52,7 +52,7 @@ class ConsumableStocksRelationManager extends RelationManager
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'machinery' => 'Machinery',
-                        'tools', 'tool' => 'Tools',
+                        'tools' => 'Tools',
                         'consumable' => 'Consumable',
                         'sparepart' => 'Sparepart',
                         default => $state ?? '-',
