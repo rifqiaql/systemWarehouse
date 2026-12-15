@@ -26,6 +26,7 @@ class ActiveDeliveryOrdersWidget extends TableWidget
                     ->latest('do_date')
             )
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('do_number')
                     ->label('No. Surat Jalan')
                     ->weight('bold')

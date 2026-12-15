@@ -21,6 +21,7 @@ class DeliveryOrderReturnsTable
     {
         return $table
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('return_number')
                     ->label('No. DO Return')
                     ->searchable()

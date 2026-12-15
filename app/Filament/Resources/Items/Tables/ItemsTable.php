@@ -28,6 +28,7 @@ class ItemsTable
                 'consumableStocks.warehouse',
             ]))
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('item_code')
                     ->label('Kode Item')
                     ->searchable()

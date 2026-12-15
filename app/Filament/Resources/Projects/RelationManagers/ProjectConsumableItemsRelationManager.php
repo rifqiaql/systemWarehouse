@@ -9,12 +9,13 @@ use Filament\Tables\Table;
 class ProjectConsumableItemsRelationManager extends RelationManager
 {
     protected static string $relationship = 'doOutConsumableItems';
-    protected static ?string $title = 'Histori Material Habis Pakai Terkirim';
+    protected static ?string $title = 'Histori Barang Terkirim ke Proyek';
 
     public function table(Table $table): Table
     {
         return $table
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('deliveryOrderOut.do_number')
                     ->label('No. Surat Jalan')
                     ->searchable()
@@ -23,7 +24,7 @@ class ProjectConsumableItemsRelationManager extends RelationManager
                     ->label('Kode Item')
                     ->searchable(),
                 TextColumn::make('item.name')
-                    ->label('Nama Material')
+                    ->label('Nama Barang')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('qty_dispatched')

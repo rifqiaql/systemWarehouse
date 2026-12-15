@@ -35,7 +35,7 @@ class DispatchDeliveryOrderOut
             foreach ($lines as $line) {
                 if ($line->qty_dispatched < 1) {
                     throw ValidationException::withMessages([
-                        'consumableItems' => 'Jumlah item yang dikirim harus lebih besar dari nol.',
+                    'consumableItems' => 'Jumlah barang yang dikirim harus lebih besar dari nol.',
                     ]);
                 }
 

@@ -17,6 +17,7 @@ class DeliveryOrdersOutRelationManager extends RelationManager
     {
         return $table
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('do_number')
                     ->label('No. Surat Jalan')
                     ->searchable()
@@ -51,7 +52,7 @@ class DeliveryOrdersOutRelationManager extends RelationManager
                         default => $state,
                     }),
                 TextColumn::make('consumable_items_count')
-                    ->label('Material')
+                    ->label('Baris Barang')
                     ->counts('consumableItems'),
             ])
             ->defaultSort('do_date', 'desc');

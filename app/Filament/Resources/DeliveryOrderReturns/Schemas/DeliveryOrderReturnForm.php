@@ -31,22 +31,24 @@ class DeliveryOrderReturnForm
                             ->maxLength(255),
                         Select::make('do_out_id')
                             ->label('Referensi DO Out (Pengiriman Asal)')
-                            ->options(function ($state) {
-                                $selectedId = $state ?? request()->query('do_out_id');
+                            ->getSearchResultsUsing(function (string $search): array {
+                                $term = '%' . mb_strtolower(trim($search)) . '%';
 
                                 return DeliveryOrderOut::with(['project', 'sourceWarehouse'])
-                                    ->where(function ($query) use ($selectedId) {
-                                        $query->whereIn('status', ['dispatched', 'partially_returned']);
-                                        if ($selectedId) {
-                                            $query->orWhere('id', $selectedId);
-                                        }
+                                    ->whereIn('status', ['dispatched', 'partially_returned'])
+                                    ->where(function ($query) use ($term): void {
+                                        $query->whereRaw('LOWER(do_number) LIKE ?', [$term])
+                                            ->orWhereHas('project', fn ($projectQuery) => $projectQuery->whereRaw('LOWER(name) LIKE ?', [$term]));
                                     })
+                                    ->orderByDesc('do_date')
+                                    ->limit(50)
                                     ->get()
                                     ->mapWithKeys(function ($do) {
                                         $label = "{$do->do_number} — Proyek: " . ($do->project?->name ?? '-') . " [Penerima: {$do->recipient_name}]";
 
                                         return [$do->id => $label];
-                                    });
+                                    })
+                                    ->all();
                             })
                             ->getOptionLabelUsing(function ($value) {
                                 $do = DeliveryOrderOut::with('project')->find($value);
@@ -85,8 +87,9 @@ class DeliveryOrderReturnForm
                             ->columnSpanFull(),
                     ]),
 
-                Section::make('Sisa Material yang Dikembalikan')
-                            ->description('Material sisa proyek yang dikembalikan ke stok gudang')
+                Section::make('Barang yang Dikembalikan')
+                            ->columnSpanFull()
+                            ->description('Pilih barang dari DO Out, lalu catat jumlah dan kondisinya.')
                             ->components([
                                 Repeater::make('consumableItems')
                                     ->relationship('consumableItems')
@@ -95,39 +98,55 @@ class DeliveryOrderReturnForm
                                     ->columns(4)
                                     ->components([
                                         Select::make('do_out_consumable_item_id')
-                                            ->label('Pilih Detail Barang dari DO Out')
+                                            ->label('Barang dari DO Out')
                                             ->placeholder(fn ($get) => ($get('do_out_id', true) ?? $get('../../do_out_id'))
-                                                ? 'Pilih material...'
+                                                ? 'Ketik kode SP atau nama barang...'
                                                 : 'Pilih Referensi DO Out Terlebih Dahulu')
                                             ->disabled(fn ($get) => ! ($get('do_out_id', true) ?? $get('../../do_out_id')))
-                                            ->options(function ($get, $state) {
+                                            ->getSearchResultsUsing(function (string $search, $get): array {
                                                 $doOutId = $get('do_out_id', true) ?? $get('../../do_out_id');
                                                 if (! $doOutId) {
                                                     return [];
                                                 }
 
+                                                $term = '%' . mb_strtolower(trim($search)) . '%';
+
                                                 return DoOutConsumableItem::with('item')
                                                     ->where('do_out_id', $doOutId)
-                                                    ->where(function ($query) use ($state) {
-                                                        $query->whereColumn('qty_returned', '<', 'qty_dispatched');
-                                                        if ($state) $query->orWhereKey($state);
+                                                    ->whereColumn('qty_returned', '<', 'qty_dispatched')
+                                                    ->whereHas('item', function ($query) use ($term): void {
+                                                        $query->whereRaw('LOWER(item_code) LIKE ?', [$term])
+                                                            ->orWhereRaw('LOWER(name) LIKE ?', [$term]);
                                                     })
+                                                    ->orderBy('id')
+                                                    ->limit(50)
                                                     ->get()
-                                                    ->mapWithKeys(function ($outItem) {
+                                                    ->mapWithKeys(function ($outItem): array {
+                                                        $code = $outItem->item?->item_code ?? '-';
                                                         $name = $outItem->item?->name ?? 'Item';
                                                         $unit = $outItem->item?->unit ?? 'Unit';
                                                         $sisaBisaKembali = $outItem->qty_dispatched - $outItem->qty_returned;
 
-                                                        return [$outItem->id => "{$name} (Terkirim: {$outItem->qty_dispatched}, Sisa: {$sisaBisaKembali} {$unit})"];
-                                                    });
+                                                        $location = $outItem->storage_location ?: 'Umum';
+
+                                                        return [$outItem->id => "{$code} — {$name} (Asal: {$location}; Terkirim: {$outItem->qty_dispatched}, Sisa: {$sisaBisaKembali} {$unit})"];
+                                                    })
+                                                    ->all();
                                             })
                                             ->getOptionLabelUsing(function ($value) {
-                                                $item = DoOutConsumableItem::with('item')->find($value)?->item;
-                                                return $item ? "{$item->item_code} - {$item->name} ({$item->unit})" : (string) $value;
+                                                $outItem = DoOutConsumableItem::with('item')->find($value);
+                                                if (! $outItem?->item) {
+                                                    return (string) $value;
+                                                }
+
+                                                $location = $outItem->storage_location ?: 'Umum';
+                                                $remaining = $outItem->qty_dispatched - $outItem->qty_returned;
+
+                                                return "{$outItem->item->item_code} — {$outItem->item->name} (Asal: {$location}; Sisa: {$remaining} {$outItem->item->unit})";
                                             })
                                             ->searchable()
                                             ->required()
-                                            ->columnSpan(1),
+                                            ->columnSpanFull(),
 
                                         TextInput::make('qty_returned')
                                             ->label('Qty Kembali')

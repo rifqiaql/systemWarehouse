@@ -18,6 +18,7 @@ class ClientsTable
     {
         return $table
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('name')
                     ->label('Nama PT / Klien')
                     ->searchable()

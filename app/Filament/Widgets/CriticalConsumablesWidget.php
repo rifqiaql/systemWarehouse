@@ -22,6 +22,7 @@ class CriticalConsumablesWidget extends TableWidget
                     ->whereRaw('(SELECT COALESCE(SUM(quantity), 0) FROM consumable_stocks WHERE consumable_stocks.item_id = items.id AND consumable_stocks.condition = ?) < items.minimum_stock', ['good'])
             )
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('item_code')
                     ->label('Kode Item')
                     ->weight('bold'),

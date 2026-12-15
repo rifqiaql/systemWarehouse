@@ -87,7 +87,7 @@ class GoodsReceiptForm
                                     })
                                     ->searchable()
                                     ->required()
-                                    ->columnSpan(1),
+                                    ->columnSpanFull(),
                                 TextInput::make('storage_location')
                                     ->label('Sublokasi')
                                     ->placeholder('Contoh: BOX 1, RAK 3, LANTAI 2')

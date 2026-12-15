@@ -27,9 +27,9 @@ class ConsumableStocksRelationManager extends RelationManager
             ->components([
                 Select::make('item_id')
                     ->label('Master Item')
-                    ->relationship('item', 'name')
+                    ->getSearchResultsUsing(fn (string $search): array => self::searchItems($search))
+                    ->getOptionLabelUsing(fn ($value): ?string => self::itemLabel($value))
                     ->searchable()
-                    ->preload()
                     ->required()
                     ->disabled(fn ($record) => $record !== null),
                 TextInput::make('quantity')
@@ -47,6 +47,7 @@ class ConsumableStocksRelationManager extends RelationManager
     {
         return $table
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('item.type')
                     ->label('Kategori')
                     ->badge()
@@ -62,7 +63,7 @@ class ConsumableStocksRelationManager extends RelationManager
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('item.name')
-                    ->label('Nama Material')
+                    ->label('Nama Barang')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('item.unit')
@@ -87,7 +88,8 @@ class ConsumableStocksRelationManager extends RelationManager
                     ->schema([
                         Select::make('item_id')
                             ->label('Master Item')
-                            ->options(fn () => Item::query()->orderBy('item_code')->get()->mapWithKeys(fn (Item $item) => [$item->id => "{$item->item_code} — {$item->name}"]))
+                            ->getSearchResultsUsing(fn (string $search): array => self::searchItems($search))
+                            ->getOptionLabelUsing(fn ($value): ?string => self::itemLabel($value))
                             ->searchable()
                             ->required(),
                         TextInput::make('storage_location')->label('Sublokasi')->placeholder('Kosongkan untuk lokasi umum.')->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state))),
@@ -197,5 +199,30 @@ class ConsumableStocksRelationManager extends RelationManager
             ->defaultPaginationPageOption(10)
             ->paginationPageOptions([10, 25, 50]);
 
+    }
+
+    private static function searchItems(string $search): array
+    {
+        $term = '%' . mb_strtolower(trim($search)) . '%';
+
+        return Item::query()
+            ->where(fn ($query) => $query->whereRaw('LOWER(item_code) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(name) LIKE ?', [$term]))
+            ->orderBy('item_code')
+            ->limit(50)
+            ->get()
+            ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} ({$item->unit})"])
+            ->all();
+    }
+
+    private static function itemLabel(mixed $value): ?string
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        $item = Item::query()->find($value);
+
+        return $item ? "{$item->item_code} — {$item->name} ({$item->unit})" : null;
     }
 }

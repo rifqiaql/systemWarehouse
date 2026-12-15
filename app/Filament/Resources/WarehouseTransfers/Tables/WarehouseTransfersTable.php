@@ -12,6 +12,7 @@ class WarehouseTransfersTable
     {
         return $table
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('transfer_number')
                     ->label('No. Transfer')
                     ->searchable()

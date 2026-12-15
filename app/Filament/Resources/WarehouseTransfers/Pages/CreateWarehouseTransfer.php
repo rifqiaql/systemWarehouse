@@ -35,7 +35,7 @@ class CreateWarehouseTransfer extends CreateRecord
             ->sortKeys();
         if ($quantities->contains(fn ($quantity) => (int) $quantity < 1)) {
             throw ValidationException::withMessages([
-                'consumableItems' => 'Jumlah material yang dimutasi harus lebih besar dari nol.',
+                'consumableItems' => 'Jumlah barang yang dimutasi harus lebih besar dari nol.',
             ]);
         }
 

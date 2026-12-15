@@ -67,6 +67,7 @@ class WarehouseTransferForm
                     ]),
 
                 Section::make('Daftar Barang yang Dimutasi')
+                            ->columnSpanFull()
                             ->description('Semua kategori dihitung per kuantitas. Sublokasi tujuan dapat diisi untuk lokasi rak/box.')
                             ->components([
                                 Repeater::make('consumableItems')
@@ -76,39 +77,37 @@ class WarehouseTransferForm
                                     ->columns(4)
                                     ->components([
                                         Select::make('item_id')
-                                            ->label('Pilih Master Item')
+                                            ->label('Barang (kode SP)')
                                             ->placeholder(fn ($get) => ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id'))
-                                                ? 'Pilih material...'
+                                                ? 'Ketik kode SP atau nama barang...'
                                                 : 'Pilih Gudang Asal Terlebih Dahulu')
                                             ->disabled(fn ($get) => ! ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id')))
-                                            ->options(function ($get, $state) {
+                                            ->getSearchResultsUsing(function (string $search, $get): array {
                                                 $sourceId = $get('source_warehouse_id', true) ?? $get('../../source_warehouse_id');
-                                                if (! $sourceId && ! $state) {
+                                                if (! $sourceId) {
                                                     return [];
                                                 }
 
-                                                $stocks = ConsumableStock::with('item')
-                                                    ->where('warehouse_id', $sourceId)
-                                                    ->where('quantity', '>', 0)
-                                                    ->where('condition', 'good')
-                                                    ->get();
+                                                $term = '%' . mb_strtolower(trim($search)) . '%';
 
-                                                $options = $stocks->groupBy('item_id')->mapWithKeys(function ($itemStocks) {
-                                                    $stock = $itemStocks->first();
-                                                    $name = $stock->item?->name ?? 'Item';
-                                                    $unit = $stock->item?->unit ?? 'Unit';
-
-                                                    return [$stock->item_id => "{$stock->item?->item_code} — {$name} (Stok Asal: {$itemStocks->sum('quantity')} {$unit})"];
-                                                })->toArray();
-
-                                                if ($state && ! isset($options[$state])) {
-                                                    $item = \App\Models\Item::find($state);
-                                                    if ($item) {
-                                                        $options[$state] = "{$item->name} ({$item->unit})";
-                                                    }
-                                                }
-
-                                                return $options;
+                                                return ConsumableStock::query()
+                                                    ->join('items', 'items.id', '=', 'consumable_stocks.item_id')
+                                                    ->select('consumable_stocks.item_id')
+                                                    ->selectRaw('SUM(consumable_stocks.quantity) as total_quantity')
+                                                    ->where('consumable_stocks.warehouse_id', $sourceId)
+                                                    ->where('consumable_stocks.quantity', '>', 0)
+                                                    ->where('consumable_stocks.condition', 'good')
+                                                    ->where(function ($query) use ($term): void {
+                                                        $query->whereRaw('LOWER(items.item_code) LIKE ?', [$term])
+                                                            ->orWhereRaw('LOWER(items.name) LIKE ?', [$term]);
+                                                    })
+                                                    ->groupBy('consumable_stocks.item_id', 'items.item_code', 'items.name', 'items.unit')
+                                                    ->orderBy('items.item_code')
+                                                    ->limit(50)
+                                                    ->with('item')
+                                                    ->get()
+                                                    ->mapWithKeys(fn ($stock): array => [$stock->item_id => "{$stock->item?->item_code} — {$stock->item?->name} (Stok asal: {$stock->total_quantity} {$stock->item?->unit})"])
+                                                    ->all();
                                             })
                                             ->getOptionLabelUsing(function ($value) {
                                                 $item = \App\Models\Item::find($value);
@@ -117,7 +116,7 @@ class WarehouseTransferForm
                                             ->searchable()
                                             ->required()
                                             ->live()
-                                            ->columnSpan(1),
+                                            ->columnSpanFull(),
 
                                         TextInput::make('source_location')
                                             ->label('Sublokasi Asal')

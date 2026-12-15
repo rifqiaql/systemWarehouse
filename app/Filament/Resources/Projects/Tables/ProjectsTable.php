@@ -22,6 +22,7 @@ class ProjectsTable
     {
         return $table
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('project_code')
                     ->label('Kode Proyek')
                     ->searchable()
@@ -82,7 +83,7 @@ class ProjectsTable
                     ->label('Laporan Excel (.xlsx)')
                     ->icon(Heroicon::OutlinedDocumentArrowDown)
                     ->color('success')
-                    ->tooltip('Unduh Laporan Rekapitulasi Alat & Material Proyek Format Excel')
+                    ->tooltip('Unduh rekap barang yang dikirim ke proyek dalam format Excel.')
                     ->action(fn ($record) => ExportImportService::exportProjectUsage($record)),
                 EditAction::make(),
                 DeleteAction::make(),

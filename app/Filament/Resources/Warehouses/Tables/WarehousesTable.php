@@ -19,6 +19,7 @@ class WarehousesTable
     {
         return $table
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('code')
                     ->label('Kode')
                     ->searchable()

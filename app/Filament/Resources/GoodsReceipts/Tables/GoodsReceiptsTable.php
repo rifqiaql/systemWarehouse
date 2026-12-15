@@ -17,6 +17,7 @@ class GoodsReceiptsTable
     {
         return $table
             ->columns([
+                TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('receipt_number')
                     ->label('No. Barang Masuk')
                     ->searchable()
