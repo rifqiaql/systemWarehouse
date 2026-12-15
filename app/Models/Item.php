@@ -38,7 +38,7 @@ class Item extends Model
     {
         return $this->consumableStocks()->exists()
             || $this->doOutConsumableItems()->exists()
-            || DB::table('goods_receipt_consumable_items')->where('item_id', $this->id)->exists()
+            || DB::table('goods_receipt_items')->where('item_id', $this->id)->exists()
             || DB::table('warehouse_transfer_consumables')->where('item_id', $this->id)->exists();
     }
 

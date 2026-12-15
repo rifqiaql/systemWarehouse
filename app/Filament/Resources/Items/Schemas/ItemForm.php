@@ -18,6 +18,10 @@ class ItemForm
                     ->label('Kode Item')
                     ->required()
                     ->unique(ignoreRecord: true)
+                    ->disabled(fn (?Item $record): bool => $record?->hasOperationalRecords() ?? false)
+                    ->helperText(fn (?Item $record): string => $record?->hasOperationalRecords()
+                        ? 'Kode SP terkunci karena item ini sudah digunakan pada stok atau transaksi.'
+                        : 'Masukkan kode SP resmi dari daftar perusahaan. Kode harus unik.')
                     ->maxLength(255),
                 TextInput::make('name')
                     ->label('Nama Item / Material')

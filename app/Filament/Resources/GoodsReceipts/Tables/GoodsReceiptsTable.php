@@ -37,9 +37,9 @@ class GoodsReceiptsTable
                     ->label('No. Referensi')
                     ->placeholder('-')
                     ->toggleable(),
-                TextColumn::make('consumable_items_count')
+                TextColumn::make('items_count')
                     ->label('Baris Item')
-                    ->counts('consumableItems')
+                    ->counts('items')
                     ->badge()
                     ->color('info'),
                 TextColumn::make('receiver.name')
@@ -71,7 +71,7 @@ class GoodsReceiptsTable
                             ]),
                         Section::make('Barang Masuk (Kuantitas)')
                             ->schema([
-                                RepeatableEntry::make('consumableItems')
+                                RepeatableEntry::make('items')
                                     ->hiddenLabel()
                                     ->columns(5)
                                     ->schema([

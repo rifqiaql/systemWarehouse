@@ -12,12 +12,52 @@ class RegisterGoodsReceipt
     public function handle(array $data, ?int $receiverId): GoodsReceipt
     {
         return DB::transaction(function () use ($data, $receiverId): GoodsReceipt {
-            $consumables = collect($data['consumable_items'] ?? [])->values();
-            if ($consumables->isEmpty()) {
+            $items = collect($data['items'] ?? [])->values();
+            if ($items->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'consumable_items' => 'Tambahkan minimal satu item barang yang diterima.',
+                    'items' => 'Tambahkan minimal satu item barang yang diterima.',
                 ]);
             }
+
+            $seen = [];
+            $items = $items->map(function (array $line, int $index) use (&$seen): array {
+                $itemId = filter_var($line['item_id'] ?? null, FILTER_VALIDATE_INT);
+                if ($itemId === false || $itemId < 1) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.item_id" => 'Pilih Master Item yang valid.',
+                    ]);
+                }
+
+                $quantity = filter_var($line['qty_received'] ?? null, FILTER_VALIDATE_INT);
+                if ($quantity === false || $quantity < 1) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.qty_received" => 'Jumlah diterima harus berupa bilangan bulat minimal 1.',
+                    ]);
+                }
+
+                $location = mb_strtoupper(trim((string) ($line['storage_location'] ?? '')));
+                $condition = (string) ($line['condition'] ?? 'good');
+                if (! in_array($condition, ['good', 'damaged'], true)) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.condition" => 'Pilih kondisi barang yang valid.',
+                    ]);
+                }
+
+                $combination = json_encode([(int) $itemId, $location, $condition], JSON_THROW_ON_ERROR);
+                if (isset($seen[$combination])) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.item_id" => 'Item dengan sublokasi dan kondisi yang sama sudah ada. Gabungkan jumlahnya pada satu baris.',
+                    ]);
+                }
+                $seen[$combination] = true;
+
+                return [
+                    'item_id' => (int) $itemId,
+                    'qty_received' => (int) $quantity,
+                    'storage_location' => $location,
+                    'condition' => $condition,
+                ];
+            });
 
             $receipt = GoodsReceipt::query()->create([
                 'receipt_number' => $data['receipt_number'],
@@ -29,45 +69,34 @@ class RegisterGoodsReceipt
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            foreach ($consumables as $line) {
-                $quantity = filter_var($line['qty_received'] ?? null, FILTER_VALIDATE_INT);
-                if ($quantity === false || $quantity < 1) {
-                    throw ValidationException::withMessages([
-                        'consumable_items' => 'Jumlah material yang diterima harus berupa bilangan bulat minimal 1.',
-                    ]);
-                }
-
+            foreach ($items as $line) {
                 $item = Item::query()->lockForUpdate()->find($line['item_id'] ?? null);
                 if (! $item) {
                     throw ValidationException::withMessages([
-                        'consumable_items' => 'Pilih Master Item yang valid untuk baris stok.',
+                        'items' => 'Pilih Master Item yang valid untuk baris stok.',
                     ]);
                 }
 
-                $receipt->consumableItems()->create([
+                $receipt->items()->create([
                     'item_id' => $item->id,
-                    'storage_location' => trim((string) ($line['storage_location'] ?? '')),
-                    'condition' => $line['condition'] ?? 'good',
-                    'qty_received' => $quantity,
+                    'storage_location' => $line['storage_location'],
+                    'condition' => $line['condition'],
+                    'qty_received' => $line['qty_received'],
                 ]);
-                $condition = (string) ($line['condition'] ?? 'good');
-                if (! in_array($condition, ['good', 'damaged'], true)) {
-                    throw ValidationException::withMessages(['consumable_items' => 'Pilih kondisi barang yang valid.']);
-                }
                 app(ChangeInventoryStock::class)->change(
                     (int) $item->id,
                     (int) $receipt->warehouse_id,
-                    $quantity,
+                    (int) $line['qty_received'],
                     'goods_receipt',
-                    trim((string) ($line['storage_location'] ?? '')),
-                    $condition,
+                    $line['storage_location'],
+                    $line['condition'],
                     $receipt,
                     $receiverId,
                     "Penerimaan {$receipt->receipt_number}",
                 );
             }
 
-            return $receipt->load(['warehouse', 'receiver', 'consumableItems.item']);
+            return $receipt->load(['warehouse', 'receiver', 'items.item']);
         });
     }
 }

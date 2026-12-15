@@ -33,9 +33,9 @@ class GoodsReceipt extends Model
         return $this->belongsTo(User::class, 'received_by_user_id');
     }
 
-    public function consumableItems(): HasMany
+    public function items(): HasMany
     {
-        return $this->hasMany(GoodsReceiptConsumableItem::class);
+        return $this->hasMany(GoodsReceiptItem::class);
     }
 
 }

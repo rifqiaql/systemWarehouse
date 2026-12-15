@@ -26,6 +26,11 @@ class EditItem extends EditRecord
     {
         /** @var Item $item */
         $item = $this->record;
+        if ($item->item_code !== ($data['item_code'] ?? $item->item_code) && $item->hasOperationalRecords()) {
+            throw ValidationException::withMessages([
+                'item_code' => 'Kode SP tidak dapat diubah setelah item digunakan dalam stok atau transaksi.',
+            ]);
+        }
         if ($item->type !== ($data['type'] ?? $item->type) && $item->hasOperationalRecords()) {
             throw ValidationException::withMessages([
                 'type' => 'Tipe item tidak dapat diubah setelah item digunakan dalam stok atau transaksi.',
@@ -39,6 +44,11 @@ class EditItem extends EditRecord
     {
         return DB::transaction(function () use ($record, $data): Model {
             $item = Item::query()->lockForUpdate()->findOrFail($record->getKey());
+            if ($item->item_code !== ($data['item_code'] ?? $item->item_code) && $item->hasOperationalRecords()) {
+                throw ValidationException::withMessages([
+                    'item_code' => 'Kode SP tidak dapat diubah setelah item digunakan dalam stok atau transaksi.',
+                ]);
+            }
             if ($item->type !== ($data['type'] ?? $item->type) && $item->hasOperationalRecords()) {
                 throw ValidationException::withMessages([
                     'type' => 'Tipe item tidak dapat diubah setelah item digunakan dalam stok atau transaksi.',

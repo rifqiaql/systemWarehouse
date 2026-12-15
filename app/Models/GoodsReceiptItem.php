@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class GoodsReceiptConsumableItem extends Model
+class GoodsReceiptItem extends Model
 {
     protected $fillable = ['goods_receipt_id', 'item_id', 'storage_location', 'condition', 'qty_received'];
 

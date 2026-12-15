@@ -57,16 +57,34 @@ class GoodsReceiptForm
                 Section::make('Barang Masuk (Semua Kategori)')
                     ->description('Tools, Machinery, Consumable, dan Sparepart dicatat sebagai saldo kuantitas per gudang dan sublokasi.')
                     ->components([
-                        Repeater::make('consumable_items')
-                                    ->label('Daftar Barang')
-                                    ->addActionLabel('Tambah Barang')
-                                    ->columns(3)
+                        Repeater::make('items')
+                            ->label('Daftar Barang')
+                            ->addActionLabel('Tambah Barang')
+                            ->columns(3)
                             ->schema([
                                 Select::make('item_id')
                                     ->label('Master Item')
                                     ->placeholder('Cari kode SP atau nama barang')
-                                    ->options(fn () => Item::query()->orderBy('item_code')->get()
-                                        ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} ({$item->unit})"]))
+                                    ->getSearchResultsUsing(fn (string $search): array => Item::query()
+                                        ->where(function ($query) use ($search): void {
+                                            $term = '%' . mb_strtolower(trim($search)) . '%';
+                                            $query->whereRaw('LOWER(item_code) LIKE ?', [$term])
+                                                ->orWhereRaw('LOWER(name) LIKE ?', [$term]);
+                                        })
+                                        ->orderBy('item_code')
+                                        ->limit(50)
+                                        ->get()
+                                        ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} ({$item->unit})"])
+                                        ->all())
+                                    ->getOptionLabelUsing(function ($value): ?string {
+                                        if (blank($value)) {
+                                            return null;
+                                        }
+
+                                        $item = Item::query()->find($value);
+
+                                        return $item ? "{$item->item_code} — {$item->name} ({$item->unit})" : null;
+                                    })
                                     ->searchable()
                                     ->required()
                                     ->columnSpan(1),
