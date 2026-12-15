@@ -27,9 +27,12 @@ class ConsumableStocksRelationManager extends RelationManager
             ->components([
                 Select::make('item_id')
                     ->label('Master Item')
+                    ->placeholder('Pilih barang atau cari kode SP/nama...')
+                    ->options(fn (): array => self::searchItems())
                     ->getSearchResultsUsing(fn (string $search): array => self::searchItems($search))
                     ->getOptionLabelUsing(fn ($value): ?string => self::itemLabel($value))
                     ->searchable()
+                    ->searchPrompt('Cari kode SP atau nama barang...')
                     ->required()
                     ->disabled(fn ($record) => $record !== null),
                 TextInput::make('quantity')
@@ -88,9 +91,12 @@ class ConsumableStocksRelationManager extends RelationManager
                     ->schema([
                         Select::make('item_id')
                             ->label('Master Item')
+                            ->placeholder('Pilih barang atau cari kode SP/nama...')
+                            ->options(fn (): array => self::searchItems())
                             ->getSearchResultsUsing(fn (string $search): array => self::searchItems($search))
                             ->getOptionLabelUsing(fn ($value): ?string => self::itemLabel($value))
                             ->searchable()
+                            ->searchPrompt('Cari kode SP atau nama barang...')
                             ->required(),
                         TextInput::make('storage_location')->label('Sublokasi')->placeholder('Kosongkan untuk lokasi umum.')->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state))),
                         Select::make('condition')->label('Kondisi Stok')->options(['good' => 'Baik', 'damaged' => 'Rusak'])->default('good')->required(),
@@ -201,16 +207,18 @@ class ConsumableStocksRelationManager extends RelationManager
 
     }
 
-    private static function searchItems(string $search): array
+    private static function searchItems(?string $search = null): array
     {
-        $term = '%' . mb_strtolower(trim($search)) . '%';
+        $query = Item::query()->orderBy('item_code');
 
-        return Item::query()
-            ->where(fn ($query) => $query->whereRaw('LOWER(item_code) LIKE ?', [$term])
-                ->orWhereRaw('LOWER(name) LIKE ?', [$term]))
-            ->orderBy('item_code')
-            ->limit(50)
-            ->get()
+        if (filled($search)) {
+            $term = '%' . mb_strtolower(trim($search)) . '%';
+            $query->where(fn ($itemQuery) => $itemQuery
+                ->whereRaw('LOWER(item_code) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(name) LIKE ?', [$term]));
+        }
+
+        return $query->limit(50)->get()
             ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} ({$item->unit})"])
             ->all();
     }

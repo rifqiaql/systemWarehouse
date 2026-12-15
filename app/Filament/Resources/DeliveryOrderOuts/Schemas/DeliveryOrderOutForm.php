@@ -10,6 +10,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
@@ -36,6 +37,7 @@ class DeliveryOrderOutForm
                             ->preload()
                             ->required()
                             ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('consumableItems', []))
                             ->disabled(fn ($record) => $record !== null),
                         Select::make('project_id')
                             ->label('Proyek Tujuan')
@@ -90,38 +92,19 @@ class DeliveryOrderOutForm
                                                 ? 'Ketik kode SP atau nama barang...'
                                                 : 'Pilih Gudang Asal Terlebih Dahulu')
                                             ->disabled(fn ($get) => ! ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id')))
-                                            ->getSearchResultsUsing(function (string $search, $get): array {
-                                                $warehouseId = $get('source_warehouse_id', true) ?? $get('../../source_warehouse_id');
-                                                if (! $warehouseId) {
-                                                    return [];
-                                                }
-
-                                                $term = '%' . mb_strtolower(trim($search)) . '%';
-
-                                                return ConsumableStock::query()
-                                                    ->join('items', 'items.id', '=', 'consumable_stocks.item_id')
-                                                    ->select('consumable_stocks.item_id')
-                                                    ->selectRaw('SUM(consumable_stocks.quantity) as total_quantity')
-                                                    ->where('consumable_stocks.warehouse_id', $warehouseId)
-                                                    ->where(function ($query) use ($term): void {
-                                                        $query->whereRaw('LOWER(items.item_code) LIKE ?', [$term])
-                                                            ->orWhereRaw('LOWER(items.name) LIKE ?', [$term]);
-                                                    })
-                                                    ->where('consumable_stocks.quantity', '>', 0)
-                                                    ->where('consumable_stocks.condition', 'good')
-                                                    ->groupBy('consumable_stocks.item_id', 'items.item_code', 'items.name', 'items.unit')
-                                                    ->orderBy('items.item_code')
-                                                    ->limit(50)
-                                                    ->with('item')
-                                                    ->get()
-                                                    ->mapWithKeys(fn ($stock): array => [$stock->item_id => "{$stock->item?->item_code} — {$stock->item?->name} (Stok baik: {$stock->total_quantity} {$stock->item?->unit})"])
-                                                    ->all();
-                                            })
+                                            ->options(fn (Get $get): array => self::availableItems(
+                                                (int) ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id') ?? 0),
+                                            ))
+                                            ->getSearchResultsUsing(fn (string $search, Get $get): array => self::availableItems(
+                                                (int) ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id') ?? 0),
+                                                $search,
+                                            ))
                                             ->getOptionLabelUsing(function ($value) {
                                                 $item = \App\Models\Item::find($value);
                                                 return $item ? "{$item->item_code} - {$item->name} ({$item->unit})" : (string) $value;
                                             })
                                             ->searchable()
+                                            ->searchPrompt('Cari kode SP atau nama barang di gudang terpilih...')
                                             ->required()
                                             ->live()
                                             ->columnSpanFull(),
@@ -167,5 +150,37 @@ class DeliveryOrderOutForm
                                     ->defaultItems(0),
                             ]),
             ]);
+    }
+
+    /** @return array<int, string> */
+    private static function availableItems(int $warehouseId, ?string $search = null): array
+    {
+        if ($warehouseId < 1) {
+            return [];
+        }
+
+        $query = ConsumableStock::query()
+            ->join('items', 'items.id', '=', 'consumable_stocks.item_id')
+            ->select('consumable_stocks.item_id')
+            ->selectRaw('SUM(consumable_stocks.quantity) as total_quantity')
+            ->where('consumable_stocks.warehouse_id', $warehouseId)
+            ->where('consumable_stocks.quantity', '>', 0)
+            ->where('consumable_stocks.condition', 'good')
+            ->groupBy('consumable_stocks.item_id', 'items.item_code', 'items.name', 'items.unit')
+            ->orderBy('items.item_code');
+
+        if (filled($search)) {
+            $term = '%' . mb_strtolower(trim($search)) . '%';
+            $query->where(fn ($itemQuery) => $itemQuery
+                ->whereRaw('LOWER(items.item_code) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(items.name) LIKE ?', [$term]));
+        }
+
+        return $query
+            ->limit(50)
+            ->with('item')
+            ->get()
+            ->mapWithKeys(fn ($stock): array => [$stock->item_id => "{$stock->item?->item_code} — {$stock->item?->name} (Stok baik: {$stock->total_quantity} {$stock->item?->unit})"])
+            ->all();
     }
 }

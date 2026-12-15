@@ -64,18 +64,9 @@ class GoodsReceiptForm
                             ->schema([
                                 Select::make('item_id')
                                     ->label('Master Item')
-                                    ->placeholder('Cari kode SP atau nama barang')
-                                    ->getSearchResultsUsing(fn (string $search): array => Item::query()
-                                        ->where(function ($query) use ($search): void {
-                                            $term = '%' . mb_strtolower(trim($search)) . '%';
-                                            $query->whereRaw('LOWER(item_code) LIKE ?', [$term])
-                                                ->orWhereRaw('LOWER(name) LIKE ?', [$term]);
-                                        })
-                                        ->orderBy('item_code')
-                                        ->limit(50)
-                                        ->get()
-                                        ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} ({$item->unit})"])
-                                        ->all())
+                                    ->placeholder('Pilih barang atau cari kode SP/nama...')
+                                    ->options(fn (): array => self::items())
+                                    ->getSearchResultsUsing(fn (string $search): array => self::items($search))
                                     ->getOptionLabelUsing(function ($value): ?string {
                                         if (blank($value)) {
                                             return null;
@@ -86,6 +77,7 @@ class GoodsReceiptForm
                                         return $item ? "{$item->item_code} — {$item->name} ({$item->unit})" : null;
                                     })
                                     ->searchable()
+                                    ->searchPrompt('Cari kode SP atau nama barang...')
                                     ->required()
                                     ->columnSpanFull(),
                                 TextInput::make('storage_location')
@@ -112,5 +104,24 @@ class GoodsReceiptForm
                     ]),
             ]),
         ]);
+    }
+
+    /** @return array<int, string> */
+    private static function items(?string $search = null): array
+    {
+        $query = Item::query()->orderBy('item_code');
+
+        if (filled($search)) {
+            $term = '%' . mb_strtolower(trim($search)) . '%';
+            $query->where(fn ($itemQuery) => $itemQuery
+                ->whereRaw('LOWER(item_code) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(name) LIKE ?', [$term]));
+        }
+
+        return $query
+            ->limit(50)
+            ->get()
+            ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} ({$item->unit})"])
+            ->all();
     }
 }

@@ -11,6 +11,8 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
 class DeliveryOrderReturnForm
@@ -31,25 +33,9 @@ class DeliveryOrderReturnForm
                             ->maxLength(255),
                         Select::make('do_out_id')
                             ->label('Referensi DO Out (Pengiriman Asal)')
-                            ->getSearchResultsUsing(function (string $search): array {
-                                $term = '%' . mb_strtolower(trim($search)) . '%';
-
-                                return DeliveryOrderOut::with(['project', 'sourceWarehouse'])
-                                    ->whereIn('status', ['dispatched', 'partially_returned'])
-                                    ->where(function ($query) use ($term): void {
-                                        $query->whereRaw('LOWER(do_number) LIKE ?', [$term])
-                                            ->orWhereHas('project', fn ($projectQuery) => $projectQuery->whereRaw('LOWER(name) LIKE ?', [$term]));
-                                    })
-                                    ->orderByDesc('do_date')
-                                    ->limit(50)
-                                    ->get()
-                                    ->mapWithKeys(function ($do) {
-                                        $label = "{$do->do_number} — Proyek: " . ($do->project?->name ?? '-') . " [Penerima: {$do->recipient_name}]";
-
-                                        return [$do->id => $label];
-                                    })
-                                    ->all();
-                            })
+                            ->placeholder('Pilih DO Out aktif...')
+                            ->options(fn (): array => self::availableDeliveryOrders())
+                            ->getSearchResultsUsing(fn (string $search): array => self::availableDeliveryOrders($search))
                             ->getOptionLabelUsing(function ($value) {
                                 $do = DeliveryOrderOut::with('project')->find($value);
 
@@ -57,10 +43,12 @@ class DeliveryOrderReturnForm
                             })
                             ->default(fn () => request()->query('do_out_id'))
                             ->searchable()
+                            ->searchPrompt('Cari nomor DO Out atau nama proyek...')
                             ->required()
                             ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('consumableItems', []))
                             ->disabled(fn ($record) => $record !== null)
-                            ->helperText('Hanya menampilkan DO Out yang belum selesai/kembali lengkap'),
+                            ->helperText('Daftar berisi DO Out yang masih aktif dan memiliki sisa barang. Jika referensi diganti, pilihan barang return akan dikosongkan.'),
                         Select::make('destination_warehouse_id')
                             ->label('Gudang Tujuan Penerimaan')
                             ->relationship('destinationWarehouse', 'name')
@@ -89,7 +77,7 @@ class DeliveryOrderReturnForm
 
                 Section::make('Barang yang Dikembalikan')
                             ->columnSpanFull()
-                            ->description('Pilih barang dari DO Out, lalu catat jumlah dan kondisinya.')
+                            ->description('Pilihan dibatasi ke barang pada DO Out terpilih yang masih memiliki sisa. Buka daftar untuk melihat hingga 50 baris, atau cari dengan kode SP/nama barang.')
                             ->components([
                                 Repeater::make('consumableItems')
                                     ->relationship('consumableItems')
@@ -103,36 +91,13 @@ class DeliveryOrderReturnForm
                                                 ? 'Ketik kode SP atau nama barang...'
                                                 : 'Pilih Referensi DO Out Terlebih Dahulu')
                                             ->disabled(fn ($get) => ! ($get('do_out_id', true) ?? $get('../../do_out_id')))
-                                            ->getSearchResultsUsing(function (string $search, $get): array {
-                                                $doOutId = $get('do_out_id', true) ?? $get('../../do_out_id');
-                                                if (! $doOutId) {
-                                                    return [];
-                                                }
-
-                                                $term = '%' . mb_strtolower(trim($search)) . '%';
-
-                                                return DoOutConsumableItem::with('item')
-                                                    ->where('do_out_id', $doOutId)
-                                                    ->whereColumn('qty_returned', '<', 'qty_dispatched')
-                                                    ->whereHas('item', function ($query) use ($term): void {
-                                                        $query->whereRaw('LOWER(item_code) LIKE ?', [$term])
-                                                            ->orWhereRaw('LOWER(name) LIKE ?', [$term]);
-                                                    })
-                                                    ->orderBy('id')
-                                                    ->limit(50)
-                                                    ->get()
-                                                    ->mapWithKeys(function ($outItem): array {
-                                                        $code = $outItem->item?->item_code ?? '-';
-                                                        $name = $outItem->item?->name ?? 'Item';
-                                                        $unit = $outItem->item?->unit ?? 'Unit';
-                                                        $sisaBisaKembali = $outItem->qty_dispatched - $outItem->qty_returned;
-
-                                                        $location = $outItem->storage_location ?: 'Umum';
-
-                                                        return [$outItem->id => "{$code} — {$name} (Asal: {$location}; Terkirim: {$outItem->qty_dispatched}, Sisa: {$sisaBisaKembali} {$unit})"];
-                                                    })
-                                                    ->all();
-                                            })
+                                            ->options(fn (Get $get): array => self::returnableItems(
+                                                (int) ($get('do_out_id', true) ?? $get('../../do_out_id') ?? 0),
+                                            ))
+                                            ->getSearchResultsUsing(fn (string $search, Get $get): array => self::returnableItems(
+                                                (int) ($get('do_out_id', true) ?? $get('../../do_out_id') ?? 0),
+                                                $search,
+                                            ))
                                             ->getOptionLabelUsing(function ($value) {
                                                 $outItem = DoOutConsumableItem::with('item')->find($value);
                                                 if (! $outItem?->item) {
@@ -145,6 +110,7 @@ class DeliveryOrderReturnForm
                                                 return "{$outItem->item->item_code} — {$outItem->item->name} (Asal: {$location}; Sisa: {$remaining} {$outItem->item->unit})";
                                             })
                                             ->searchable()
+                                            ->searchPrompt('Cari kode SP atau nama barang dari DO Out ini...')
                                             ->required()
                                             ->columnSpanFull(),
 
@@ -172,5 +138,67 @@ class DeliveryOrderReturnForm
                                     ->defaultItems(0),
                             ]),
             ]);
+    }
+
+    /** @return array<int, string> */
+    private static function returnableItems(int $doOutId, ?string $search = null): array
+    {
+        if ($doOutId < 1) {
+            return [];
+        }
+
+        $query = DoOutConsumableItem::query()
+            ->with('item')
+            ->where('do_out_id', $doOutId)
+            ->whereColumn('qty_returned', '<', 'qty_dispatched');
+
+        if (filled($search)) {
+            $term = '%' . mb_strtolower(trim($search)) . '%';
+            $query->whereHas('item', fn ($itemQuery) => $itemQuery
+                ->whereRaw('LOWER(item_code) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(name) LIKE ?', [$term]));
+        }
+
+        return $query
+            ->orderBy('id')
+            ->limit(50)
+            ->get()
+            ->mapWithKeys(function (DoOutConsumableItem $outItem): array {
+                $code = $outItem->item?->item_code ?? '-';
+                $name = $outItem->item?->name ?? 'Item';
+                $unit = $outItem->item?->unit ?? 'Unit';
+                $remaining = $outItem->qty_dispatched - $outItem->qty_returned;
+                $location = $outItem->storage_location ?: 'Umum';
+
+                return [$outItem->id => "{$code} — {$name} (Asal: {$location}; Terkirim: {$outItem->qty_dispatched}, Sisa: {$remaining} {$unit})"];
+            })
+            ->all();
+    }
+
+    /** @return array<int, string> */
+    private static function availableDeliveryOrders(?string $search = null): array
+    {
+        $query = DeliveryOrderOut::query()
+            ->with('project')
+            ->whereIn('status', ['dispatched', 'partially_returned'])
+            ->whereHas('consumableItems', fn ($itemQuery) => $itemQuery->whereColumn('qty_returned', '<', 'qty_dispatched'))
+            ->orderByDesc('do_date')
+            ->orderByDesc('id');
+
+        if (filled($search)) {
+            $term = '%' . mb_strtolower(trim($search)) . '%';
+            $query->where(function ($doQuery) use ($term): void {
+                $doQuery->whereRaw('LOWER(do_number) LIKE ?', [$term])
+                    ->orWhereHas('project', fn ($projectQuery) => $projectQuery->whereRaw('LOWER(name) LIKE ?', [$term]));
+            });
+        }
+
+        return $query
+            ->limit(50)
+            ->get()
+            ->mapWithKeys(fn (DeliveryOrderOut $do): array => [
+                $do->id => "{$do->do_number} — Proyek: " . ($do->project?->name ?? '-') . " [Penerima: {$do->recipient_name}]",
+            ])
+            ->all();
     }
 }
