@@ -13,6 +13,8 @@ class DoReturnConsumableItem extends Model
         'do_return_id',
         'do_out_consumable_item_id',
         'item_id',
+        'storage_location',
+        'return_condition',
         'qty_returned',
     ];
 

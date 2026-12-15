@@ -12,7 +12,7 @@ class PdfController extends Controller
     public function deliveryOrderOut(DeliveryOrderOut $do)
     {
         Gate::authorize('view', $do);
-        $do->load(['sourceWarehouse', 'project.client', 'dispatcher', 'toolItems.toolAsset.item', 'consumableItems.item']);
+        $do->load(['sourceWarehouse', 'project.client', 'dispatcher', 'consumableItems.item']);
 
         $pdf = Pdf::loadView('pdf.delivery_order_out', compact('do'))
             ->setPaper('a4', 'portrait');
@@ -23,7 +23,7 @@ class PdfController extends Controller
     public function deliveryOrderReturn(DeliveryOrderReturn $ret)
     {
         Gate::authorize('view', $ret);
-        $ret->load(['destinationWarehouse', 'deliveryOrderOut.project', 'receiver', 'toolItems.toolAsset.item', 'consumableItems.item']);
+        $ret->load(['destinationWarehouse', 'deliveryOrderOut.project', 'receiver', 'consumableItems.item']);
 
         $pdf = Pdf::loadView('pdf.delivery_order_return', compact('ret'))
             ->setPaper('a4', 'portrait');

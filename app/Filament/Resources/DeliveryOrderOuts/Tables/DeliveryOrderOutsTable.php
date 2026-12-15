@@ -66,13 +66,8 @@ class DeliveryOrderOutsTable
                         'closed' => 'Selesai (Pemakaian Dicatat)',
                         default => $state,
                     }),
-                TextColumn::make('tool_items_count')
-                    ->label('Jumlah Alat')
-                    ->counts('toolItems')
-                    ->badge()
-                    ->color('primary'),
                 TextColumn::make('consumable_items_count')
-                    ->label('Jenis Material')
+                    ->label('Baris Item')
                     ->counts('consumableItems')
                     ->badge()
                     ->color('info'),
@@ -127,26 +122,16 @@ class DeliveryOrderOutsTable
                                 TextEntry::make('closure_notes')->label('Catatan Penyelesaian')->placeholder('-')->columnSpanFull(),
                                 TextEntry::make('notes')->label('Catatan')->placeholder('-')->columnSpanFull(),
                             ]),
-                        Section::make('Alat / Mesin')
-                            ->schema([
-                                RepeatableEntry::make('toolItems')
-                                    ->hiddenLabel()
-                                    ->columns(3)
-                                    ->schema([
-                                        TextEntry::make('toolAsset.asset_tag')->label('Asset Tag'),
-                                        TextEntry::make('toolAsset.item.name')->label('Nama Alat'),
-                                        TextEntry::make('status')->label('Status'),
-                                    ]),
-                            ]),
-                        Section::make('Material Consumable')
+                        Section::make('Barang Berdasarkan Kuantitas')
                             ->schema([
                                 RepeatableEntry::make('consumableItems')
                                     ->hiddenLabel()
-                                    ->columns(4)
+                                    ->columns(5)
                                     ->schema([
                                         TextEntry::make('item.item_code')->label('Kode'),
-                                        TextEntry::make('item.name')->label('Nama Material'),
+                                        TextEntry::make('item.name')->label('Nama Barang'),
                                         TextEntry::make('qty_dispatched')->label('Qty Dikirim'),
+                                        TextEntry::make('storage_location')->label('Sublokasi Asal')->placeholder('Umum'),
                                         TextEntry::make('qty_returned')->label('Qty Kembali'),
                                         TextEntry::make('qty_consumed')->label('Qty Terpakai'),
                                         TextEntry::make('qty_lost')->label('Qty Hilang'),
@@ -164,7 +149,7 @@ class DeliveryOrderOutsTable
                     ->icon(Heroicon::OutlinedCheckCircle)
                     ->color('success')
                     ->modalHeading('Selesaikan Delivery Order')
-                    ->modalDescription('Alokasikan seluruh sisa consumable sebagai terpakai atau hilang. Sisa ini tidak akan ditambahkan kembali ke stok gudang. DO hanya dapat diselesaikan setelah semua alat/mesin sudah dikembalikan atau ditandai hilang melalui DO Return.')
+            ->modalDescription('Catat sisa barang yang dipakai atau hilang. Tools dan Machinery hanya dapat dikembalikan melalui DO Return atau dicatat hilang; barang yang tidak kembali tidak ditambahkan ke stok.')
                     ->modalSubmitActionLabel('Selesaikan DO')
                     ->schema(fn ($record): array => array_merge(
                         $record->consumableItems()
@@ -174,17 +159,20 @@ class DeliveryOrderOutsTable
                             ->filter(fn ($line): bool => $line->qty_dispatched > $line->qty_returned)
                             ->flatMap(function ($line): array {
                                 $remaining = $line->qty_dispatched - $line->qty_returned;
-                                $itemLabel = $line->item?->name ?? 'Material';
+                                $itemLabel = $line->item?->name ?? 'Barang';
                                 $unit = $line->item?->unit ?? 'unit';
-
-                                return [
-                                    TextInput::make("dispositions.{$line->id}.qty_consumed")
+                                $fields = [];
+                                if (! in_array($line->item?->type, ['tools', 'machinery'], true)) {
+                                    $fields[] = TextInput::make("dispositions.{$line->id}.qty_consumed")
                                         ->label("{$itemLabel} — Terpakai (sisa {$remaining} {$unit})")
-                                        ->numeric()->integer()->minValue(0)->default($remaining)->required(),
-                                    TextInput::make("dispositions.{$line->id}.qty_lost")
-                                        ->label("{$itemLabel} — Hilang")
-                                        ->numeric()->integer()->minValue(0)->default(0)->required(),
-                                ];
+                                        ->numeric()->integer()->minValue(0)->default($remaining)->required();
+                                }
+                                $fields[] = TextInput::make("dispositions.{$line->id}.qty_lost")
+                                    ->label("{$itemLabel} — Hilang (sisa {$remaining} {$unit})")
+                                    ->numeric()->integer()->minValue(0)
+                                    ->default(in_array($line->item?->type, ['tools', 'machinery'], true) ? $remaining : 0)
+                                    ->required();
+                                return $fields;
                             })->all(),
                         [Textarea::make('closure_notes')->label('Catatan Penyelesaian')->rows(2)->maxLength(2000)]
                     ))
@@ -197,7 +185,6 @@ class DeliveryOrderOutsTable
                         );
                     })
                     ->visible(fn ($record): bool => in_array($record->status, ['dispatched', 'partially_returned'], true)
-                        && ! $record->toolItems()->where('status', 'on_site')->exists()
                         && $record->consumableItems()->whereColumn('qty_returned', '<', 'qty_dispatched')->exists()),
                 Action::make('print_pdf')
                     ->label('Cetak PDF')

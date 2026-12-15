@@ -37,13 +37,8 @@ class GoodsReceiptsTable
                     ->label('No. Referensi')
                     ->placeholder('-')
                     ->toggleable(),
-                TextColumn::make('tool_items_count')
-                    ->label('Unit Alat')
-                    ->counts('toolItems')
-                    ->badge()
-                    ->color('warning'),
                 TextColumn::make('consumable_items_count')
-                    ->label('Baris Material')
+                    ->label('Baris Item')
                     ->counts('consumableItems')
                     ->badge()
                     ->color('info'),
@@ -74,28 +69,18 @@ class GoodsReceiptsTable
                                 TextEntry::make('supplier_reference')->label('No. Invoice / Surat Pemasok')->placeholder('-'),
                                 TextEntry::make('notes')->label('Catatan')->placeholder('-')->columnSpanFull(),
                             ]),
-                        Section::make('Material Consumable')
+                        Section::make('Barang Masuk (Kuantitas)')
                             ->schema([
                                 RepeatableEntry::make('consumableItems')
                                     ->hiddenLabel()
-                                    ->columns(4)
+                                    ->columns(5)
                                     ->schema([
                                         TextEntry::make('item.item_code')->label('Kode Item'),
-                                        TextEntry::make('item.name')->label('Material'),
+                                        TextEntry::make('item.name')->label('Barang'),
                                         TextEntry::make('qty_received')->label('Jumlah Diterima'),
+                                        TextEntry::make('storage_location')->label('Sublokasi')->placeholder('Umum'),
+                                        TextEntry::make('condition')->label('Kondisi')->badge()->formatStateUsing(fn (?string $state) => $state === 'damaged' ? 'Rusak' : 'Baik'),
                                         TextEntry::make('item.unit')->label('Satuan'),
-                                    ]),
-                            ]),
-                        Section::make('Unit Alat & Mesin')
-                            ->schema([
-                                RepeatableEntry::make('toolItems')
-                                    ->hiddenLabel()
-                                    ->columns(4)
-                                    ->schema([
-                                        TextEntry::make('item.item_code')->label('Kode Item'),
-                                        TextEntry::make('item.name')->label('Alat / Mesin'),
-                                        TextEntry::make('toolAsset.asset_tag')->label('Asset Tag'),
-                                        TextEntry::make('toolAsset.serial_number')->label('Nomor Seri')->placeholder('-'),
                                     ]),
                             ]),
                     ]),

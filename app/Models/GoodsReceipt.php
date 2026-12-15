@@ -38,8 +38,4 @@ class GoodsReceipt extends Model
         return $this->hasMany(GoodsReceiptConsumableItem::class);
     }
 
-    public function toolItems(): HasMany
-    {
-        return $this->hasMany(GoodsReceiptToolItem::class);
-    }
 }

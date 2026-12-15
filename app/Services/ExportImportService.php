@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\DoOutConsumableItem;
-use App\Models\DoOutToolItem;
 use App\Models\Item;
 use App\Models\Project;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -68,7 +67,7 @@ class ExportImportService
             $sheet->getRowDimension(4)->setRowHeight(24);
 
             // 3. Table Rows
-            $items = Item::with(['consumableStocks', 'toolAssets'])->orderBy('type')->orderBy('item_code')->get();
+            $items = Item::with('consumableStocks')->orderBy('type')->orderBy('item_code')->get();
             $row = 5;
 
             foreach ($items as $idx => $item) {
@@ -79,7 +78,10 @@ class ExportImportService
                 $sheet->setCellValue("A{$row}", $idx + 1);
                 $sheet->setCellValue("B{$row}", $item->item_code);
                 $sheet->setCellValue("C{$row}", $item->name);
-                $sheet->setCellValue("D{$row}", $item->type === 'consumable' ? 'Consumable' : 'Alat / Mesin');
+                $sheet->setCellValue("D{$row}", match ($item->type) {
+                    'consumable' => 'Consumable', 'tools' => 'Tools', 'machinery' => 'Machinery', 'sparepart' => 'Sparepart',
+                    default => $item->type,
+                });
                 $sheet->setCellValue("E{$row}", $item->unit);
                 $sheet->setCellValue("F{$row}", $item->minimum_stock);
                 $sheet->setCellValue("G{$row}", $totalStock);
@@ -159,10 +161,14 @@ class ExportImportService
             $itemCode = trim($row[0]);
             $name = trim($row[1]);
             $rawType = strtolower(trim($row[2] ?? 'consumable'));
-            if (! in_array($rawType, ['tool', 'alat', 'consumable', 'consumable (bahan habis pakai)'], true)) {
-                continue;
-            }
-            $type = in_array($rawType, ['tool', 'alat'], true) ? 'tool' : 'consumable';
+            $type = match ($rawType) {
+                'tool', 'alat', 'tools' => 'tools',
+                'machinery', 'machinery (mesin)' => 'machinery',
+                'sparepart', 'spare part', 'spare parts' => 'sparepart',
+                'consumable', 'consumable (bahan habis pakai)' => 'consumable',
+                default => null,
+            };
+            if ($type === null) continue;
             $unit = trim($row[3] ?? 'Pcs');
             $minStock = isset($row[4]) ? (int) $row[4] : 0;
             $description = trim($row[5] ?? '');
@@ -255,99 +261,13 @@ class ExportImportService
             $sheet->getRowDimension(5)->setRowHeight(20);
             $sheet->getRowDimension(6)->setRowHeight(20);
 
-            // ==========================================
-            // 3. SECTION A: ALAT & MESIN
-            // ==========================================
-            $currRow = 8;
-            $sheet->mergeCells("A{$currRow}:G{$currRow}");
-            $sheet->setCellValue("A{$currRow}", '  A. HISTORI UNIT ALAT & MESIN (EQUIPMENT DI PROYEK)');
-            $sheet->getStyle("A{$currRow}")->getFont()->setBold(true)->setSize(11)->getColor()->setRGB('FFFFFF');
-            $sheet->getStyle("A{$currRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1E40AF');
-            $sheet->getStyle("A{$currRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
-            $sheet->getRowDimension($currRow)->setRowHeight(24);
-
-            $currRow++;
-            $toolHeaders = [
-                'A' => 'No',
-                'B' => 'No. Surat Jalan',
-                'C' => 'Tanggal Kirim',
-                'D' => 'Asset Tag',
-                'E' => 'Nama Alat / Mesin',
-                'F' => 'Serial Number',
-                'G' => 'Status di Site',
-            ];
-
-            foreach ($toolHeaders as $col => $text) {
-                $sheet->setCellValue("{$col}{$currRow}", $text);
-            }
-
-            $sheet->getStyle("A{$currRow}:G{$currRow}")->getFont()->setBold(true)->setSize(10)->getColor()->setRGB('1E3A8A');
-            $sheet->getStyle("A{$currRow}:G{$currRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('DBEAFE');
-            $sheet->getStyle("A{$currRow}:G{$currRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
-            $sheet->getStyle("A{$currRow}:G{$currRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('93C5FD');
-            $sheet->getRowDimension($currRow)->setRowHeight(22);
-
             $doOutIds = $project->deliveryOrdersOut()->pluck('id');
-            $toolItems = DoOutToolItem::whereIn('do_out_id', $doOutIds)
-                ->with(['deliveryOrderOut', 'toolAsset.item'])
-                ->get();
-
-            $currRow++;
-            if ($toolItems->isEmpty()) {
-                $sheet->mergeCells("A{$currRow}:G{$currRow}");
-                $sheet->setCellValue("A{$currRow}", 'Belum ada catatan pengiriman alat/mesin ke proyek ini.');
-                $sheet->getStyle("A{$currRow}")->getFont()->setItalic(true)->setSize(9.5)->getColor()->setRGB('64748B');
-                $sheet->getStyle("A{$currRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("A{$currRow}:G{$currRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('E2E8F0');
-                $sheet->getRowDimension($currRow)->setRowHeight(22);
-                $currRow++;
-            } else {
-                foreach ($toolItems as $idx => $t) {
-                    $sheet->setCellValue("A{$currRow}", $idx + 1);
-                    $sheet->setCellValue("B{$currRow}", $t->deliveryOrderOut?->do_number);
-                    $sheet->setCellValue("C{$currRow}", $t->deliveryOrderOut?->do_date?->format('d/m/Y') ?? '-');
-                    $sheet->setCellValue("D{$currRow}", $t->toolAsset?->asset_tag);
-                    $sheet->setCellValue("E{$currRow}", $t->toolAsset?->item?->name);
-                    $sheet->setCellValue("F{$currRow}", $t->toolAsset?->serial_number ?: '-');
-
-                    $statusLabel = match ($t->status) {
-                        'on_site' => 'DI LAPANGAN (ON SITE)',
-                        'returned' => 'SUDAH KEMBALI',
-                        'lost_damaged' => 'HILANG / RUSAK',
-                        default => strtoupper($t->status),
-                    };
-                    $sheet->setCellValue("G{$currRow}", $statusLabel);
-
-                    if ($currRow % 2 === 0) {
-                        $sheet->getStyle("A{$currRow}:G{$currRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
-                    }
-
-                    $sheet->getStyle("A{$currRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("B{$currRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("C{$currRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("D{$currRow}")->getFont()->setBold(true);
-                    $sheet->getStyle("G{$currRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-
-                    if ($t->status === 'on_site') {
-                        $sheet->getStyle("G{$currRow}")->getFont()->setBold(true)->getColor()->setRGB('D97706'); // Amber
-                    } elseif ($t->status === 'returned') {
-                        $sheet->getStyle("G{$currRow}")->getFont()->getColor()->setRGB('16A34A'); // Green
-                    } else {
-                        $sheet->getStyle("G{$currRow}")->getFont()->setBold(true)->getColor()->setRGB('DC2626'); // Red
-                    }
-
-                    $sheet->getStyle("A{$currRow}:G{$currRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('E2E8F0');
-                    $sheet->getRowDimension($currRow)->setRowHeight(20);
-                    $currRow++;
-                }
-            }
-
             // ==========================================
-            // 4. SECTION B: MATERIAL CONSUMABLE
+            // 3. SECTION: MATERIAL QUANTITY HISTORY
             // ==========================================
             $currRow += 2;
             $sheet->mergeCells("A{$currRow}:I{$currRow}");
-            $sheet->setCellValue("A{$currRow}", '  B. HISTORI MATERIAL CONSUMABLE (BAHAN HABIS PAKAI)');
+            $sheet->setCellValue("A{$currRow}", '  HISTORI BARANG BERDASARKAN KUANTITAS');
             $sheet->getStyle("A{$currRow}")->getFont()->setBold(true)->setSize(11)->getColor()->setRGB('FFFFFF');
             $sheet->getStyle("A{$currRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('047857');
             $sheet->getStyle("A{$currRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
@@ -445,7 +365,7 @@ class ExportImportService
             }
 
             // ==========================================
-            // 5. AUTO FIT COLUMN WIDTHS
+            // 4. AUTO FIT COLUMN WIDTHS
             // ==========================================
             foreach (range('A', 'I') as $col) {
                 $sheet->getColumnDimension($col)->setAutoSize(true);

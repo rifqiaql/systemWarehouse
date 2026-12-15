@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GoodsReceiptConsumableItem extends Model
 {
-    protected $fillable = ['goods_receipt_id', 'item_id', 'qty_received'];
+    protected $fillable = ['goods_receipt_id', 'item_id', 'storage_location', 'condition', 'qty_received'];
 
     protected function casts(): array
     {

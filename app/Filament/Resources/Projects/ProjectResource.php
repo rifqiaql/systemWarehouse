@@ -7,7 +7,6 @@ use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Filament\Resources\Projects\RelationManagers\DeliveryOrdersOutRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\ProjectConsumableItemsRelationManager;
-use App\Filament\Resources\Projects\RelationManagers\ProjectToolItemsRelationManager;
 use App\Filament\Resources\Projects\Schemas\ProjectForm;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
 use App\Models\Project;
@@ -41,7 +40,6 @@ class ProjectResource extends Resource
     {
         return [
             DeliveryOrdersOutRelationManager::class,
-            ProjectToolItemsRelationManager::class,
             ProjectConsumableItemsRelationManager::class,
         ];
     }

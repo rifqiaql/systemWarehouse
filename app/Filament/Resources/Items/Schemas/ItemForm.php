@@ -27,7 +27,9 @@ class ItemForm
                     ->label('Tipe Item')
                     ->options([
                         'consumable' => 'Consumable (Bahan Habis Pakai)',
-                        'tool' => 'Tool / Equipment (Alat & Mesin)',
+                        'tools' => 'Tools',
+                        'machinery' => 'Machinery',
+                        'sparepart' => 'Sparepart',
                     ])
                     ->required()
                     ->disabled(fn (?Item $record): bool => $record?->hasOperationalRecords() ?? false)

@@ -139,50 +139,18 @@
         </tr>
     </table>
 
-    @if($ret->toolItems->isNotEmpty())
-        <div class="section-heading">A. ALAT & MESIN YANG DIKEMBALIKAN</div>
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th style="width: 5%; text-align: center;">No</th>
-                    <th style="width: 25%;">Asset Tag</th>
-                    <th style="width: 35%;">Nama Alat / Mesin</th>
-                    <th style="width: 15%; text-align: center;">Kondisi</th>
-                    <th style="width: 20%;">Catatan Fisik</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($ret->toolItems as $idx => $t)
-                    <tr>
-                        <td style="text-align: center;">{{ $idx + 1 }}</td>
-                        <td><strong>{{ $t->toolAsset?->asset_tag }}</strong></td>
-                        <td>{{ $t->toolAsset?->item?->name }}</td>
-                        <td style="text-align: center;">
-                            @if($t->return_condition === 'good')
-                                <span style="color: #276749; font-weight: bold;">BAIK</span>
-                            @elseif($t->return_condition === 'maintenance')
-                                <span style="color: #d69e2e; font-weight: bold;">MAINTENANCE</span>
-                            @else
-                                <span style="color: #e53e3e; font-weight: bold;">HILANG</span>
-                            @endif
-                        </td>
-                        <td>{{ $t->condition_note ?: '-' }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @endif
-
     @if($ret->consumableItems->isNotEmpty())
-        <div class="section-heading">B. MATERIAL SISA YANG DIKEMBALIKAN</div>
+        <div class="section-heading">B. BARANG YANG DIKEMBALIKAN</div>
         <table class="data-table">
             <thead>
                 <tr>
                     <th style="width: 5%; text-align: center;">No</th>
-                    <th style="width: 20%;">Kode Item</th>
-                    <th style="width: 45%;">Nama Material</th>
-                    <th style="width: 15%; text-align: center;">Qty Kembali</th>
-                    <th style="width: 15%;">Satuan</th>
+                    <th style="width: 15%;">Kode Item</th>
+                    <th style="width: 25%;">Nama Barang</th>
+                    <th style="width: 12%; text-align: center;">Qty Kembali</th>
+                    <th style="width: 13%;">Kondisi</th>
+                    <th style="width: 18%;">Sublokasi Tujuan</th>
+                    <th style="width: 12%;">Satuan</th>
                 </tr>
             </thead>
             <tbody>
@@ -192,6 +160,8 @@
                         <td>{{ $c->item?->item_code }}</td>
                         <td>{{ $c->item?->name }}</td>
                         <td style="text-align: center; font-weight: bold;">{{ $c->qty_returned }}</td>
+                        <td>{{ $c->return_condition === 'damaged' ? 'RUSAK' : 'BAIK' }}</td>
+                        <td>{{ $c->storage_location ?: 'Umum' }}</td>
                         <td>{{ $c->item?->unit }}</td>
                     </tr>
                 @endforeach

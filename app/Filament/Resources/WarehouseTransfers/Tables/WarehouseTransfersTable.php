@@ -31,13 +31,8 @@ class WarehouseTransfersTable
                     ->label('Tgl Mutasi')
                     ->date('d M Y')
                     ->sortable(),
-                TextColumn::make('tool_items_count')
-                    ->label('Unit Alat')
-                    ->counts('toolItems')
-                    ->badge()
-                    ->color('primary'),
                 TextColumn::make('consumable_items_count')
-                    ->label('Jenis Material')
+                    ->label('Baris Item')
                     ->counts('consumableItems')
                     ->badge()
                     ->color('info'),

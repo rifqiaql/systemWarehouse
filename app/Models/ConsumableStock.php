@@ -11,6 +11,8 @@ class ConsumableStock extends Model
     protected $fillable = [
         'item_id',
         'warehouse_id',
+        'storage_location',
+        'condition',
         'quantity',
     ];
 
@@ -34,5 +36,13 @@ class ConsumableStock extends Model
     public function adjustments(): HasMany
     {
         return $this->hasMany(ConsumableStockAdjustment::class)->latest();
+    }
+
+    public function movements(): HasMany
+    {
+        return $this->hasMany(InventoryMovement::class, 'item_id', 'item_id')
+            ->where('warehouse_id', $this->warehouse_id)
+            ->where('storage_location', $this->storage_location)
+            ->where('condition', $this->condition);
     }
 }

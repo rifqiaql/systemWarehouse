@@ -26,7 +26,6 @@ class ItemsTable
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with([
                 'consumableStocks.warehouse',
-                'toolAssets.currentWarehouse',
             ]))
             ->columns([
                 TextColumn::make('item_code')
@@ -41,13 +40,15 @@ class ItemsTable
                     ->label('Tipe')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
-                        'consumable' => 'info',
-                        'tool' => 'warning',
+                        'consumable', 'sparepart' => 'info',
+                        'tools', 'machinery' => 'warning',
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'consumable' => 'Consumable',
-                        'tool' => 'Alat / Mesin',
+                        'tools' => 'Tools',
+                        'machinery' => 'Machinery',
+                        'sparepart' => 'Sparepart',
                         default => $state,
                     }),
                 TextColumn::make('unit')
@@ -58,11 +59,11 @@ class ItemsTable
                     ->getStateUsing(fn ($record) => $record->total_stock)
                     ->color(fn ($record): string => $record->total_stock < $record->minimum_stock ? 'danger' : 'success')
                     ->description(fn ($record) => $record->total_stock < $record->minimum_stock ? 'Di bawah batas minimum!' : null),
-                TextColumn::make('asset_condition_summary')
-                    ->label('Perlu Cek')
+                TextColumn::make('damaged_stock_summary')
+                    ->label('Indikasi Rusak')
                     ->badge()
-                    ->getStateUsing(fn (Item $record): string => self::assetConditionSummary($record))
-                    ->color(fn (Item $record): string => self::assetConditionColor($record))
+                    ->getStateUsing(fn (Item $record): string => self::damagedStockSummary($record))
+                    ->color(fn (Item $record): string => self::damagedStockColor($record))
                     ->toggleable(),
                 TextColumn::make('minimum_stock')
                     ->label('Min. Stok')
@@ -73,7 +74,9 @@ class ItemsTable
                     ->label('Tipe Item')
                     ->options([
                         'consumable' => 'Consumable',
-                        'tool' => 'Tool / Equipment',
+                        'tools' => 'Tools',
+                        'machinery' => 'Machinery',
+                        'sparepart' => 'Sparepart',
                     ]),
             ])
             ->headerActions([
@@ -92,7 +95,7 @@ class ItemsTable
                             ->disk('local')
                             ->directory('temp-imports')
                             ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel'])
-                            ->helperText('Format CSV: Kode Item, Nama Item, Tipe (Consumable/Tool), Satuan, Min Stok, Deskripsi')
+                            ->helperText('Format CSV: Kode Item, Nama Item, Tipe (Tools/Machinery/Consumable/Sparepart), Satuan, Min Stok, Deskripsi')
                             ->required(),
                     ])
                     ->action(function (array $data) {
@@ -124,7 +127,7 @@ class ItemsTable
                                     ->label('Tipe')
                                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                                         'consumable' => 'Consumable',
-                                        'tool' => 'Alat / Mesin',
+                                        'tools' => 'Tools', 'machinery' => 'Machinery', 'sparepart' => 'Sparepart',
                                         default => $state ?? '-',
                                     }),
                                 TextEntry::make('unit')->label('Satuan'),
@@ -132,43 +135,20 @@ class ItemsTable
                                 TextEntry::make('minimum_stock')->label('Stok Minimum'),
                                 TextEntry::make('description')->label('Deskripsi')->placeholder('-')->columnSpanFull(),
                             ]),
-                        Section::make('Sebaran Stok Consumable')
-                            ->description('Jumlah pada setiap gudang. Lokasi dan jumlah ini berasal dari stok gudang.')
-                            ->visible(fn (Item $record): bool => $record->type === 'consumable')
+                        Section::make('Sebaran Stok per Gudang')
+                            ->description('Jumlah per gudang, sublokasi, dan kondisi item.')
+                            ->visible(fn (Item $record): bool => $record->consumableStocks()->exists())
                             ->schema([
                                 RepeatableEntry::make('consumableStocks')
                                     ->hiddenLabel()
                                     ->state(fn (Item $record) => $record->consumableStocks->where('quantity', '>', 0)->values())
                                     ->columns(2)
-                                    ->placeholder('Belum ada stok consumable di gudang.')
+                                    ->placeholder('Belum ada stok item di gudang.')
                                     ->schema([
                                         TextEntry::make('warehouse.name')->label('Gudang'),
+                                        TextEntry::make('storage_location')->label('Sublokasi')->placeholder('Lokasi umum'),
+                                        TextEntry::make('condition')->label('Kondisi')->badge()->formatStateUsing(fn (?string $state) => $state === 'damaged' ? 'Rusak' : 'Baik'),
                                         TextEntry::make('quantity')->label('Jumlah'),
-                                    ]),
-                            ]),
-                        Section::make('Sebaran Unit Alat & Mesin')
-                            ->description('Setiap baris adalah satu unit fisik milik perusahaan.')
-                            ->visible(fn (Item $record): bool => $record->type === 'tool')
-                            ->schema([
-                                RepeatableEntry::make('ownedToolAssets')
-                                    ->hiddenLabel()
-                                    ->columns(4)
-                                    ->placeholder('Belum ada unit alat atau mesin untuk item ini.')
-                                    ->schema([
-                                        TextEntry::make('asset_tag')->label('Asset Tag'),
-                                        TextEntry::make('currentWarehouse.name')->label('Lokasi')->placeholder('Di site / luar gudang'),
-                                        TextEntry::make('current_status')
-                                            ->label('Status')
-                                            ->badge()
-                                            ->formatStateUsing(fn (?string $state): string => match ($state) {
-                                                'available' => 'Tersedia',
-                                                'in_use' => 'Di Site',
-                                                'maintenance' => 'Maintenance',
-                                                'scrapped' => 'Afkir',
-                                                'lost' => 'Hilang',
-                                                default => $state ?? '-',
-                                            }),
-                                        TextEntry::make('condition_note')->label('Catatan Kondisi')->placeholder('-'),
                                     ]),
                             ]),
                     ]),
@@ -179,33 +159,15 @@ class ItemsTable
             ->toolbarActions([]);
     }
 
-    private static function assetConditionSummary(Item $item): string
+    private static function damagedStockSummary(Item $item): string
     {
-        if ($item->type !== 'tool') {
-            return '—';
-        }
+        $damaged = (int) $item->consumableStocks()->where('condition', 'damaged')->sum('quantity');
 
-        $assets = $item->toolAssets->where('ownership_type', 'owned');
-        $count = $assets->whereIn('current_status', ['maintenance', 'scrapped', 'lost'])->count();
-
-        return $count > 0 ? "{$count} perlu cek" : '—';
+        return $damaged > 0 ? "{$damaged} rusak" : '—';
     }
 
-    private static function assetConditionColor(Item $item): string
+    private static function damagedStockColor(Item $item): string
     {
-        if ($item->type !== 'tool') {
-            return 'gray';
-        }
-
-        $assets = $item->toolAssets->where('ownership_type', 'owned');
-        if ($assets->contains(fn ($asset): bool => in_array($asset->current_status, ['scrapped', 'lost'], true))) {
-            return 'danger';
-        }
-
-        if ($assets->contains(fn ($asset): bool => $asset->current_status === 'maintenance')) {
-            return 'warning';
-        }
-
-        return $assets->isEmpty() ? 'gray' : 'success';
+        return $item->consumableStocks()->where('condition', 'damaged')->sum('quantity') > 0 ? 'danger' : 'gray';
     }
 }

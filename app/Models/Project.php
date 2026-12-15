@@ -34,11 +34,6 @@ class Project extends Model
         return $this->hasMany(DeliveryOrderOut::class);
     }
 
-    public function doOutToolItems(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
-    {
-        return $this->hasManyThrough(DoOutToolItem::class, DeliveryOrderOut::class, 'project_id', 'do_out_id');
-    }
-
     public function doOutConsumableItems(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
     {
         return $this->hasManyThrough(DoOutConsumableItem::class, DeliveryOrderOut::class, 'project_id', 'do_out_id');

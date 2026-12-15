@@ -4,7 +4,6 @@ namespace App\Filament\Resources\DeliveryOrderReturns\Schemas;
 
 use App\Models\DeliveryOrderOut;
 use App\Models\DoOutConsumableItem;
-use App\Models\DoOutToolItem;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -86,108 +85,22 @@ class DeliveryOrderReturnForm
                             ->columnSpanFull(),
                     ]),
 
-                Grid::make(2)
-                    ->columnSpanFull()
-                    ->components([
-                        Section::make('Alat & Mesin yang Dikembalikan')
-                            ->description('Hanya menampilkan unit alat yang saat ini masih on-site pada DO Out terpilih')
-                            ->columnSpan(1)
-                            ->components([
-                                Repeater::make('toolItems')
-                                    ->relationship('toolItems')
-                                    ->label('Alat / Mesin')
-                                    ->addActionLabel('Tambah Alat Kembali')
-                                    ->components([
-                                        Select::make('do_out_tool_item_id')
-                                            ->label('Pilih Unit Alat On-Site')
-                                            ->placeholder(fn ($get) => ($get('do_out_id', true) ?? $get('../../do_out_id'))
-                                                ? 'Pilih alat yang dikembalikan...'
-                                                : 'Pilih Referensi DO Out Terlebih Dahulu')
-                                            ->disabled(fn ($get) => ! ($get('do_out_id', true) ?? $get('../../do_out_id')))
-                                            ->options(function ($get, $state) {
-                                                $doOutId = $get('do_out_id', true) ?? $get('../../do_out_id');
-                                                if (! $doOutId && ! $state) {
-                                                    return [];
-                                                }
-
-                                                $query = DoOutToolItem::with(['toolAsset.item'])
-                                                    ->where('do_out_id', $doOutId);
-
-                                                if ($state) {
-                                                    $query->where(function ($q) use ($state) {
-                                                        $q->where('status', 'on_site')
-                                                          ->orWhere('id', $state);
-                                                    });
-                                                } else {
-                                                    $query->where('status', 'on_site');
-                                                }
-
-                                                return $query->get()
-                                                    ->mapWithKeys(function ($item) {
-                                                        $asset = $item->toolAsset;
-                                                        if (! $asset) {
-                                                            return [];
-                                                        }
-                                                        $label = "{$asset->asset_tag} - " . ($asset->item?->name ?? 'Alat');
-                                                        if ($asset->serial_number) {
-                                                            $label .= " [SN: {$asset->serial_number}]";
-                                                        }
-
-                                                        return [$item->id => $label];
-                                                    });
-                                            })
-                                            ->getOptionLabelUsing(function ($value) {
-                                                $source = DoOutToolItem::with('toolAsset.item')->find($value);
-                                                $asset = $source?->toolAsset;
-                                                if (! $asset) {
-                                                    return (string) $value;
-                                                }
-
-                                                $label = "{$asset->asset_tag} - " . ($asset->item?->name ?? 'Alat');
-                                                if ($asset->serial_number) {
-                                                    $label .= " [SN: {$asset->serial_number}]";
-                                                }
-
-                                                return $label;
-                                            })
-                                            ->searchable()
-                                            ->required(),
-
-                                        Select::make('return_condition')
-                                            ->label('Kondisi Fisik Saat Kembali')
-                                            ->options([
-                                                'good' => 'Baik / Normal (Siap Pakai Kembali)',
-                                                'maintenance' => 'Rusak / Perlu Perbaikan (Maintenance)',
-                                                'lost' => 'Hilang di Lapangan (Lost)',
-                                            ])
-                                            ->default('good')
-                                            ->required(),
-
-                                        TextInput::make('condition_note')
-                                            ->label('Catatan Kondisi / Kerusakan')
-                                            ->placeholder('Misal: kabel lecet, switch kendor, dll.')
-                                            ->maxLength(255),
-                                    ])
-                                    ->defaultItems(0),
-                            ]),
-
-                        Section::make('Sisa Material yang Dikembalikan')
+                Section::make('Sisa Material yang Dikembalikan')
                             ->description('Material sisa proyek yang dikembalikan ke stok gudang')
-                            ->columnSpan(1)
                             ->components([
                                 Repeater::make('consumableItems')
                                     ->relationship('consumableItems')
-                                    ->label('Material Consumable')
-                                    ->addActionLabel('Tambah Material Kembali')
-                                    ->columns(2)
+                                    ->label('Barang / Material')
+                                    ->addActionLabel('Tambah Barang Kembali')
+                                    ->columns(4)
                                     ->components([
                                         Select::make('do_out_consumable_item_id')
-                                            ->label('Pilih Material')
+                                            ->label('Pilih Detail Barang dari DO Out')
                                             ->placeholder(fn ($get) => ($get('do_out_id', true) ?? $get('../../do_out_id'))
                                                 ? 'Pilih material...'
                                                 : 'Pilih Referensi DO Out Terlebih Dahulu')
                                             ->disabled(fn ($get) => ! ($get('do_out_id', true) ?? $get('../../do_out_id')))
-                                            ->options(function ($get) {
+                                            ->options(function ($get, $state) {
                                                 $doOutId = $get('do_out_id', true) ?? $get('../../do_out_id');
                                                 if (! $doOutId) {
                                                     return [];
@@ -195,6 +108,10 @@ class DeliveryOrderReturnForm
 
                                                 return DoOutConsumableItem::with('item')
                                                     ->where('do_out_id', $doOutId)
+                                                    ->where(function ($query) use ($state) {
+                                                        $query->whereColumn('qty_returned', '<', 'qty_dispatched');
+                                                        if ($state) $query->orWhereKey($state);
+                                                    })
                                                     ->get()
                                                     ->mapWithKeys(function ($outItem) {
                                                         $name = $outItem->item?->name ?? 'Item';
@@ -220,10 +137,21 @@ class DeliveryOrderReturnForm
                                             ->minValue(1)
                                             ->required()
                                             ->columnSpan(1),
+                                        Select::make('return_condition')
+                                            ->label('Kondisi')
+                                            ->options(['good' => 'Baik', 'damaged' => 'Rusak'])
+                                            ->default('good')
+                                            ->required()
+                                            ->columnSpan(1),
+                                        TextInput::make('storage_location')
+                                            ->label('Sublokasi Tujuan')
+                                            ->placeholder('Contoh: BOX 1 atau RAK 3')
+                                            ->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state)))
+                                            ->maxLength(255)
+                                            ->columnSpan(1),
                                     ])
                                     ->defaultItems(0),
                             ]),
-                    ]),
             ]);
     }
 }

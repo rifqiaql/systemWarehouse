@@ -12,6 +12,7 @@ class DoOutConsumableItem extends Model
     protected $fillable = [
         'do_out_id',
         'item_id',
+        'storage_location',
         'qty_dispatched',
         'qty_returned',
         'qty_consumed',

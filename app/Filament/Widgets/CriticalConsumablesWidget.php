@@ -15,19 +15,18 @@ class CriticalConsumablesWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Peringatan: Stok Material Kritis (Perlu Restock)')
-            ->description('Material consumable yang total stoknya di seluruh gudang berada di bawah batas minimum')
+            ->heading('Peringatan: Barang dengan Stok Kritis')
+            ->description('Master Item dengan saldo stok baik di bawah batas minimum')
             ->query(
                 Item::query()
-                    ->where('type', 'consumable')
-                    ->whereRaw('(SELECT COALESCE(SUM(quantity), 0) FROM consumable_stocks WHERE consumable_stocks.item_id = items.id) < items.minimum_stock')
+                    ->whereRaw('(SELECT COALESCE(SUM(quantity), 0) FROM consumable_stocks WHERE consumable_stocks.item_id = items.id AND consumable_stocks.condition = ?) < items.minimum_stock', ['good'])
             )
             ->columns([
                 TextColumn::make('item_code')
                     ->label('Kode Item')
                     ->weight('bold'),
                 TextColumn::make('name')
-                    ->label('Nama Material / Consumable'),
+                    ->label('Nama Barang'),
                 TextColumn::make('unit')
                     ->label('Satuan'),
                 TextColumn::make('total_stock')
@@ -47,6 +46,6 @@ class CriticalConsumablesWidget extends TableWidget
             ])
             ->paginated([5, 10, 25])
             ->emptyStateHeading('Semua Stok Aman')
-            ->emptyStateDescription('Tidak ada material consumable yang berada di bawah batas minimum.');
+            ->emptyStateDescription('Tidak ada barang yang berada di bawah batas minimum.');
     }
 }

@@ -50,9 +50,6 @@ class DeliveryOrdersOutRelationManager extends RelationManager
                         'closed' => 'Selesai (Pemakaian Dicatat)',
                         default => $state,
                     }),
-                TextColumn::make('tool_items_count')
-                    ->label('Alat')
-                    ->counts('toolItems'),
                 TextColumn::make('consumable_items_count')
                     ->label('Material')
                     ->counts('consumableItems'),

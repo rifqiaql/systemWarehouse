@@ -19,15 +19,15 @@ use Filament\Tables\Table;
 class ConsumableStocksRelationManager extends RelationManager
 {
     protected static string $relationship = 'consumableStocks';
-    protected static ?string $title = 'Stok Material Habis Pakai';
+    protected static ?string $title = 'Saldo Stok Barang';
 
     public function form(Schema $schema): Schema
     {
         return $schema
             ->components([
                 Select::make('item_id')
-                    ->label('Material (Consumable)')
-                    ->relationship('item', 'name', fn ($query) => $query->where('type', 'consumable'))
+                    ->label('Master Item')
+                    ->relationship('item', 'name')
                     ->searchable()
                     ->preload()
                     ->required()
@@ -38,6 +38,8 @@ class ConsumableStocksRelationManager extends RelationManager
                     ->required()
                     ->default(0)
                     ->minValue(0),
+                TextInput::make('storage_location')->label('Sublokasi')->placeholder('Contoh: BOX 1 / RAK 3')->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state))),
+                Select::make('condition')->label('Kondisi')->options(['good' => 'Baik', 'damaged' => 'Rusak'])->default('good')->required(),
             ]);
     }
 
@@ -45,6 +47,16 @@ class ConsumableStocksRelationManager extends RelationManager
     {
         return $table
             ->columns([
+                TextColumn::make('item.type')
+                    ->label('Kategori')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'machinery' => 'Machinery',
+                        'tools', 'tool' => 'Tools',
+                        'consumable' => 'Consumable',
+                        'sparepart' => 'Sparepart',
+                        default => $state ?? '-',
+                    }),
                 TextColumn::make('item.item_code')
                     ->label('Kode Item')
                     ->searchable()
@@ -60,6 +72,8 @@ class ConsumableStocksRelationManager extends RelationManager
                     ->sortable()
                     ->badge()
                     ->color(fn ($record) => $record->quantity <= ($record->item?->minimum_stock ?? 0) ? 'danger' : 'success'),
+                TextColumn::make('storage_location')->label('Sublokasi')->placeholder('Umum')->toggleable(),
+                TextColumn::make('condition')->label('Kondisi')->badge()->formatStateUsing(fn (?string $state) => $state === 'damaged' ? 'Rusak' : 'Baik')->color(fn (?string $state) => $state === 'damaged' ? 'danger' : 'success'),
                 TextColumn::make('item.minimum_stock')
                     ->label('Stok Minimum'),
                 TextColumn::make('updated_at')
@@ -72,10 +86,12 @@ class ConsumableStocksRelationManager extends RelationManager
                     ->label('Penyesuaian Stok')
                     ->schema([
                         Select::make('item_id')
-                            ->label('Material')
-                            ->options(fn () => Item::query()->where('type', 'consumable')->orderBy('name')->pluck('name', 'id'))
+                            ->label('Master Item')
+                            ->options(fn () => Item::query()->orderBy('item_code')->get()->mapWithKeys(fn (Item $item) => [$item->id => "{$item->item_code} — {$item->name}"]))
                             ->searchable()
                             ->required(),
+                        TextInput::make('storage_location')->label('Sublokasi')->placeholder('Kosongkan untuk lokasi umum.')->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state))),
+                        Select::make('condition')->label('Kondisi Stok')->options(['good' => 'Baik', 'damaged' => 'Rusak'])->default('good')->required(),
                         TextInput::make('quantity_change')
                             ->label('Perubahan Jumlah')
                             ->numeric()
@@ -99,9 +115,35 @@ class ConsumableStocksRelationManager extends RelationManager
                     }),
             ])
             ->recordActions([
+                Action::make('markDamaged')
+                    ->label('Catat Rusak')
+                    ->color('danger')
+                    ->visible(fn ($record) => $record->condition === 'good' && $record->quantity > 0)
+                    ->schema([
+                        TextInput::make('quantity')->label('Jumlah Rusak')->numeric()->integer()->minValue(1)->maxValue(fn ($record) => $record->quantity)->required(),
+                        Textarea::make('reason')->label('Catatan Pemeriksaan')->required()->maxLength(2000)->placeholder('Jelaskan kerusakan yang ditemukan.'),
+                    ])
+                    ->action(fn ($record, array $data) => app(AdjustConsumableStock::class)->reclassify(
+                        (int) $record->warehouse_id, (int) $record->item_id, (int) auth()->id(),
+                        (string) $record->storage_location, 'good', 'damaged', (int) $data['quantity'], (string) $data['reason'],
+                    )),
+                Action::make('markGood')
+                    ->label('Tandai Baik')
+                    ->color('success')
+                    ->visible(fn ($record) => $record->condition === 'damaged' && $record->quantity > 0)
+                    ->schema([
+                        TextInput::make('quantity')->label('Jumlah Sudah Baik')->numeric()->integer()->minValue(1)->maxValue(fn ($record) => $record->quantity)->required(),
+                        Textarea::make('reason')->label('Catatan Pemeriksaan')->required()->maxLength(2000)->placeholder('Jelaskan hasil pemeriksaan/perbaikan.'),
+                    ])
+                    ->action(fn ($record, array $data) => app(AdjustConsumableStock::class)->reclassify(
+                        (int) $record->warehouse_id, (int) $record->item_id, (int) auth()->id(),
+                        (string) $record->storage_location, 'damaged', 'good', (int) $data['quantity'], (string) $data['reason'],
+                    )),
                 Action::make('adjustStock')
                     ->label('Penyesuaian Stok')
                     ->schema([
+                        TextInput::make('storage_location')->label('Sublokasi')->default(fn ($record) => $record->storage_location)->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state))),
+                        Select::make('condition')->label('Kondisi Stok')->options(['good' => 'Baik', 'damaged' => 'Rusak'])->default(fn ($record) => $record->condition)->required(),
                         TextInput::make('quantity_change')
                             ->label('Perubahan Jumlah')
                             ->numeric()
@@ -137,8 +179,23 @@ class ConsumableStocksRelationManager extends RelationManager
                                 TextEntry::make('quantity_before')->label('Sebelum'),
                                 TextEntry::make('quantity_after')->label('Sesudah'),
                             ]),
+                        RepeatableEntry::make('movements')
+                            ->label('Riwayat Pergerakan Stok')
+                            ->columns(4)
+                            ->placeholder('Belum ada pergerakan stok yang tercatat.')
+                            ->schema([
+                                TextEntry::make('created_at')->label('Waktu')->dateTime('d M Y H:i'),
+                                TextEntry::make('movement_type')->label('Jenis Pergerakan'),
+                                TextEntry::make('quantity_change')->label('Perubahan')->badge(),
+                                TextEntry::make('quantity_after')->label('Saldo Sesudah'),
+                                TextEntry::make('user.name')->label('Petugas')->placeholder('Sistem / Import'),
+                                TextEntry::make('notes')->label('Catatan')->placeholder('-')->columnSpanFull(),
+                            ]),
                     ]),
             ])
-            ->defaultSort('item_id');
+            ->defaultSort('item_id')
+            ->defaultPaginationPageOption(10)
+            ->paginationPageOptions([10, 25, 50]);
+
     }
 }

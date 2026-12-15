@@ -53,21 +53,33 @@ class GoodsReceiptForm
                         ->rows(2)
                         ->columnSpanFull(),
                 ]),
-            Grid::make(2)->columnSpanFull()->schema([
-                Section::make('Material Consumable')
-                    ->description('Jumlah diterima ditambahkan ke stok consumable di gudang tujuan.')
+            Grid::make(1)->columnSpanFull()->schema([
+                Section::make('Barang Masuk (Semua Kategori)')
+                    ->description('Tools, Machinery, Consumable, dan Sparepart dicatat sebagai saldo kuantitas per gudang dan sublokasi.')
                     ->components([
                         Repeater::make('consumable_items')
-                            ->label('Daftar Material')
-                            ->addActionLabel('Tambah Material')
-                            ->columns(2)
+                                    ->label('Daftar Barang')
+                                    ->addActionLabel('Tambah Barang')
+                                    ->columns(3)
                             ->schema([
                                 Select::make('item_id')
-                                    ->label('Master Item Consumable')
-                                    ->placeholder('Cari material, contoh: Masker atau Sarung Tangan')
-                                    ->options(fn () => Item::query()->where('type', 'consumable')->orderBy('name')->get()
+                                    ->label('Master Item')
+                                    ->placeholder('Cari kode SP atau nama barang')
+                                    ->options(fn () => Item::query()->orderBy('item_code')->get()
                                         ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} ({$item->unit})"]))
                                     ->searchable()
+                                    ->required()
+                                    ->columnSpan(1),
+                                TextInput::make('storage_location')
+                                    ->label('Sublokasi')
+                                    ->placeholder('Contoh: BOX 1, RAK 3, LANTAI 2')
+                                    ->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state)))
+                                    ->helperText('Isi posisi di dalam gudang; kosongkan jika tidak ada sublokasi.')
+                                    ->maxLength(255),
+                                Select::make('condition')
+                                    ->label('Kondisi Diterima')
+                                    ->options(['good' => 'Baik', 'damaged' => 'Rusak'])
+                                    ->default('good')
                                     ->required(),
                                 TextInput::make('qty_received')
                                     ->label('Jumlah Diterima')
@@ -77,36 +89,6 @@ class GoodsReceiptForm
                                     ->minValue(1)
                                     ->helperText('Gunakan satuan yang tertera pada Master Item.')
                                     ->required(),
-                            ])
-                            ->defaultItems(0),
-                    ]),
-                Section::make('Alat & Mesin')
-                    ->description('Satu baris untuk satu unit fisik. Setiap unit wajib memiliki Asset Tag sendiri.')
-                    ->components([
-                        Repeater::make('tool_assets')
-                            ->label('Daftar Unit Alat / Mesin')
-                            ->addActionLabel('Tambah Satu Unit')
-                            ->schema([
-                                Select::make('item_id')
-                                    ->label('Master Item Alat / Mesin')
-                                    ->placeholder('Cari alat, contoh: Gerinda Tangan')
-                                    ->options(fn () => Item::query()->where('type', 'tool')->orderBy('name')->get()
-                                        ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name}"]))
-                                    ->searchable()
-                                    ->required(),
-                                TextInput::make('asset_tag')
-                                    ->label('Asset Tag')
-                                    ->placeholder('Contoh: AST-WLD-010')
-                                    ->required()
-                                    ->maxLength(255),
-                                TextInput::make('serial_number')
-                                    ->label('Nomor Seri')
-                                    ->placeholder('Contoh: SN-GRD-2026-006 (boleh kosong jika tidak ada)')
-                                    ->maxLength(255),
-                                Textarea::make('condition_note')
-                                    ->label('Kondisi / Catatan Awal')
-                                    ->placeholder('Contoh: Kondisi baik, kelengkapan lengkap.')
-                                    ->rows(2),
                             ])
                             ->defaultItems(0),
                     ]),

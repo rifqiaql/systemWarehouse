@@ -5,13 +5,15 @@ namespace App\Filament\Resources\Warehouses;
 use App\Filament\Resources\Warehouses\Pages\CreateWarehouse;
 use App\Filament\Resources\Warehouses\Pages\EditWarehouse;
 use App\Filament\Resources\Warehouses\Pages\ListWarehouses;
+use App\Filament\Resources\Warehouses\Pages\ViewWarehouse;
 use App\Filament\Resources\Warehouses\RelationManagers\ConsumableStocksRelationManager;
-use App\Filament\Resources\Warehouses\RelationManagers\ToolAssetsRelationManager;
 use App\Filament\Resources\Warehouses\Schemas\WarehouseForm;
 use App\Filament\Resources\Warehouses\Tables\WarehousesTable;
 use App\Models\Warehouse;
 use BackedEnum;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
@@ -31,6 +33,25 @@ class WarehouseResource extends Resource
         return WarehouseForm::configure($schema);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Informasi Gudang')
+                ->columns(2)
+                ->schema([
+                    TextEntry::make('code')->label('Kode Gudang'),
+                    TextEntry::make('name')->label('Nama Gudang'),
+                    TextEntry::make('type')->label('Tipe')->badge()->formatStateUsing(fn (?string $state) => match ($state) {
+                        'main' => 'Gudang Utama',
+                        'temporary' => 'Transit / Lapangan',
+                        'site' => 'Virtual / Proyek',
+                        default => $state ?? '-',
+                    }),
+                    TextEntry::make('address')->label('Alamat')->placeholder('-')->columnSpanFull(),
+                ]),
+        ]);
+    }
+
     public static function table(Table $table): Table
     {
         return WarehousesTable::configure($table);
@@ -39,7 +60,6 @@ class WarehouseResource extends Resource
     public static function getRelations(): array
     {
         return [
-            ToolAssetsRelationManager::class,
             ConsumableStocksRelationManager::class,
         ];
     }
@@ -49,6 +69,7 @@ class WarehouseResource extends Resource
         return [
             'index' => ListWarehouses::route('/'),
             'create' => CreateWarehouse::route('/create'),
+            'view' => ViewWarehouse::route('/{record}'),
             'edit' => EditWarehouse::route('/{record}/edit'),
         ];
     }

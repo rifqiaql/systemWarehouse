@@ -50,13 +50,8 @@ class DeliveryOrderReturnsTable
                     ->label('Tgl Kembali')
                     ->date('d M Y')
                     ->sortable(),
-                TextColumn::make('tool_items_count')
-                    ->label('Unit Alat')
-                    ->counts('toolItems')
-                    ->badge()
-                    ->color('success'),
                 TextColumn::make('consumable_items_count')
-                    ->label('Material Sisa')
+                    ->label('Baris Item')
                     ->counts('consumableItems')
                     ->badge()
                     ->color('info'),
@@ -94,34 +89,17 @@ class DeliveryOrderReturnsTable
                                 TextEntry::make('receiver.name')->label('Petugas Penerima'),
                                 TextEntry::make('notes')->label('Catatan')->placeholder('-')->columnSpanFull(),
                             ]),
-                        Section::make('Alat & Mesin')
-                            ->schema([
-                                RepeatableEntry::make('toolItems')
-                                    ->hiddenLabel()
-                                    ->columns(3)
-                                    ->schema([
-                                        TextEntry::make('deliveryOrderOutItem.toolAsset.asset_tag')->label('Asset Tag'),
-                                        TextEntry::make('deliveryOrderOutItem.toolAsset.item.name')->label('Nama Alat'),
-                                        TextEntry::make('return_condition')
-                                            ->label('Kondisi')
-                                            ->formatStateUsing(fn (?string $state): string => match ($state) {
-                                                'good' => 'Baik / Normal',
-                                                'maintenance' => 'Rusak / Maintenance',
-                                                'lost' => 'Hilang',
-                                                default => $state ?? '-',
-                                            }),
-                                        TextEntry::make('condition_note')->label('Catatan Kondisi')->placeholder('-')->columnSpanFull(),
-                                    ]),
-                            ]),
-                        Section::make('Material Consumable')
+                        Section::make('Barang Berdasarkan Kuantitas')
                             ->schema([
                                 RepeatableEntry::make('consumableItems')
                                     ->hiddenLabel()
-                                    ->columns(4)
+                                    ->columns(6)
                                     ->schema([
                                         TextEntry::make('deliveryOrderOutItem.item.item_code')->label('Kode'),
-                                        TextEntry::make('deliveryOrderOutItem.item.name')->label('Nama Material'),
+                                        TextEntry::make('deliveryOrderOutItem.item.name')->label('Nama Barang'),
                                         TextEntry::make('qty_returned')->label('Qty Kembali'),
+                                        TextEntry::make('return_condition')->label('Kondisi')->badge()->formatStateUsing(fn (?string $state) => $state === 'damaged' ? 'Rusak' : 'Baik'),
+                                        TextEntry::make('storage_location')->label('Sublokasi Tujuan')->placeholder('Umum'),
                                         TextEntry::make('deliveryOrderOutItem.item.unit')->label('Satuan'),
                                     ]),
                             ]),

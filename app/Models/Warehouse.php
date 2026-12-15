@@ -14,11 +14,6 @@ class Warehouse extends Model
         'address',
     ];
 
-    public function toolAssets(): HasMany
-    {
-        return $this->hasMany(ToolAsset::class, 'current_warehouse_id');
-    }
-
     public function consumableStocks(): HasMany
     {
         return $this->hasMany(ConsumableStock::class);

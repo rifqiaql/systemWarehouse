@@ -145,40 +145,15 @@
         </tr>
     </table>
 
-    @if($do->toolItems->isNotEmpty())
-        <div class="section-heading">A. DAFTAR ALAT & MESIN (EQUIPMENT)</div>
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th style="width: 5%; text-align: center;">No</th>
-                    <th style="width: 25%;">Asset Tag</th>
-                    <th style="width: 40%;">Nama Alat / Mesin</th>
-                    <th style="width: 20%;">Serial Number</th>
-                    <th style="width: 10%; text-align: center;">Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($do->toolItems as $idx => $t)
-                    <tr>
-                        <td style="text-align: center;">{{ $idx + 1 }}</td>
-                        <td><strong>{{ $t->toolAsset?->asset_tag }}</strong></td>
-                        <td>{{ $t->toolAsset?->item?->name }}</td>
-                        <td>{{ $t->toolAsset?->serial_number ?? '-' }}</td>
-                        <td style="text-align: center;">{{ strtoupper($t->status) }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @endif
-
     @if($do->consumableItems->isNotEmpty())
-        <div class="section-heading">B. DAFTAR MATERIAL HABIS PAKAI (CONSUMABLES)</div>
+        <div class="section-heading">B. DAFTAR BARANG BERDASARKAN KUANTITAS</div>
         <table class="data-table">
             <thead>
                 <tr>
                     <th style="width: 5%; text-align: center;">No</th>
-                    <th style="width: 20%;">Kode Item</th>
-                    <th style="width: 45%;">Nama Material</th>
+                    <th style="width: 15%;">Kode Item</th>
+                    <th style="width: 35%;">Nama Barang</th>
+                    <th style="width: 15%;">Sublokasi Asal</th>
                     <th style="width: 15%; text-align: center;">Qty Kirim</th>
                     <th style="width: 15%;">Satuan</th>
                 </tr>
@@ -189,6 +164,7 @@
                         <td style="text-align: center;">{{ $idx + 1 }}</td>
                         <td>{{ $c->item?->item_code }}</td>
                         <td>{{ $c->item?->name }}</td>
+                        <td>{{ $c->storage_location ?: 'Umum' }}</td>
                         <td style="text-align: center; font-weight: bold;">{{ $c->qty_dispatched }}</td>
                         <td>{{ $c->item?->unit }}</td>
                     </tr>

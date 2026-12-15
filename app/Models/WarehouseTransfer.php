@@ -39,11 +39,6 @@ class WarehouseTransfer extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function toolItems(): HasMany
-    {
-        return $this->hasMany(WarehouseTransferTool::class);
-    }
-
     public function consumableItems(): HasMany
     {
         return $this->hasMany(WarehouseTransferConsumable::class);

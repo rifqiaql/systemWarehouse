@@ -14,7 +14,7 @@ class ToolAssetForm
             ->components([
                 Select::make('item_id')
                     ->label('Master Item Alat / Mesin')
-                    ->relationship('item', 'name', fn ($query) => $query->where('type', 'tool'))
+                    ->relationship('item', 'name', fn ($query) => $query->whereIn('type', ['tool', 'tools', 'machinery']))
                     ->searchable()
                     ->preload()
                     ->disabled(fn ($record) => $record !== null)

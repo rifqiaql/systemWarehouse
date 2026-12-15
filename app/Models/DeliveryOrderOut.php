@@ -55,11 +55,6 @@ class DeliveryOrderOut extends Model
         return $this->belongsTo(User::class, 'closed_by_user_id');
     }
 
-    public function toolItems(): HasMany
-    {
-        return $this->hasMany(DoOutToolItem::class, 'do_out_id');
-    }
-
     public function consumableItems(): HasMany
     {
         return $this->hasMany(DoOutConsumableItem::class, 'do_out_id');

@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\ToolAssets;
 
-use App\Filament\Resources\ToolAssets\Pages\CreateToolAsset;
 use App\Filament\Resources\ToolAssets\Pages\EditToolAsset;
 use App\Filament\Resources\ToolAssets\Pages\ListToolAssets;
 use App\Filament\Resources\ToolAssets\Schemas\ToolAssetForm;
@@ -51,7 +50,6 @@ class ToolAssetResource extends Resource
     {
         return [
             'index' => ListToolAssets::route('/'),
-            'create' => CreateToolAsset::route('/create'),
             'edit' => EditToolAsset::route('/{record}/edit'),
         ];
     }

@@ -12,6 +12,8 @@ class WarehouseTransferConsumable extends Model
     protected $fillable = [
         'warehouse_transfer_id',
         'item_id',
+        'source_location',
+        'destination_location',
         'quantity',
     ];
 

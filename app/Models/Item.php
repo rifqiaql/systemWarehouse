@@ -29,16 +29,6 @@ class Item extends Model
         return $this->hasMany(ConsumableStock::class);
     }
 
-    public function toolAssets(): HasMany
-    {
-        return $this->hasMany(ToolAsset::class);
-    }
-
-    public function ownedToolAssets(): HasMany
-    {
-        return $this->toolAssets()->where('ownership_type', 'owned');
-    }
-
     public function doOutConsumableItems(): HasMany
     {
         return $this->hasMany(DoOutConsumableItem::class);
@@ -47,10 +37,8 @@ class Item extends Model
     public function hasOperationalRecords(): bool
     {
         return $this->consumableStocks()->exists()
-            || $this->toolAssets()->exists()
             || $this->doOutConsumableItems()->exists()
             || DB::table('goods_receipt_consumable_items')->where('item_id', $this->id)->exists()
-            || DB::table('goods_receipt_tool_items')->where('item_id', $this->id)->exists()
             || DB::table('warehouse_transfer_consumables')->where('item_id', $this->id)->exists();
     }
 
@@ -59,14 +47,7 @@ class Item extends Model
      */
     public function getTotalStockAttribute(): int
     {
-        if ($this->type === 'tool') {
-            return $this->toolAssets()
-                ->where('ownership_type', 'owned')
-                ->where('current_status', 'available')
-                ->count();
-        }
-
-        return $this->consumableStocks()->sum('quantity');
+        return (int) $this->consumableStocks()->where('condition', 'good')->sum('quantity');
     }
 
     /**

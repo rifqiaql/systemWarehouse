@@ -22,7 +22,7 @@ class ActiveDeliveryOrdersWidget extends TableWidget
             ->query(
                 DeliveryOrderOut::query()
                     ->whereIn('status', ['dispatched', 'partially_returned'])
-                    ->with(['sourceWarehouse', 'project', 'toolItems'])
+                    ->with(['sourceWarehouse', 'project', 'consumableItems.item'])
                     ->latest('do_date')
             )
             ->columns([
@@ -55,11 +55,11 @@ class ActiveDeliveryOrdersWidget extends TableWidget
                         'partially_returned' => 'Kembali Sebagian',
                         default => $state,
                     }),
-                TextColumn::make('tools_on_site')
-                    ->label('Alat On-Site')
+                TextColumn::make('quantity_on_site')
+                    ->label('Qty di Site')
                     ->badge()
                     ->color('primary')
-                    ->getStateUsing(fn ($record) => $record->toolItems()->where('status', 'on_site')->count() . ' Unit'),
+                    ->getStateUsing(fn ($record) => $record->consumableItems->sum(fn ($item) => max(0, $item->qty_dispatched - $item->qty_returned))),
             ])
             ->recordActions([
                 Action::make('print_pdf')

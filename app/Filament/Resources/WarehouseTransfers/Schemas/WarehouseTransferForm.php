@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\WarehouseTransfers\Schemas;
 
 use App\Models\ConsumableStock;
-use App\Models\ToolAsset;
 use App\Models\Warehouse;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
@@ -67,84 +66,17 @@ class WarehouseTransferForm
                             ->columnSpanFull(),
                     ]),
 
-                Grid::make(2)
-                    ->columnSpanFull()
-                    ->components([
-                        Section::make('Daftar Alat / Mesin yang Dimutasi')
-                            ->description('Unit alat yang akan dipindahkan lokasi fisiknya ke gudang tujuan')
-                            ->columnSpan(1)
-                            ->components([
-                                Repeater::make('toolItems')
-                                    ->relationship('toolItems')
-                                    ->label('Alat / Mesin')
-                                    ->addActionLabel('Tambah Alat Mutasi')
-                                    ->components([
-                                        Select::make('tool_asset_id')
-                                            ->label('Pilih Unit Alat')
-                                            ->placeholder(fn ($get) => ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id'))
-                                                ? 'Pilih alat...'
-                                                : 'Pilih Gudang Asal Terlebih Dahulu')
-                                            ->disabled(fn ($get) => ! ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id')))
-                                            ->options(function ($get, $state) {
-                                                $sourceId = $get('source_warehouse_id', true) ?? $get('../../source_warehouse_id');
-                                                if (! $sourceId && ! $state) {
-                                                    return [];
-                                                }
-
-                                                return ToolAsset::with('item')
-                                                    ->where('ownership_type', 'owned')
-                                                    ->where(function ($query) use ($sourceId, $state) {
-                                                        if ($sourceId) {
-                                                            $query->where('current_warehouse_id', $sourceId)
-                                                                ->where('current_status', 'available');
-                                                        }
-                                                        if ($state) {
-                                                            $query->orWhere('id', $state);
-                                                        }
-                                                    })
-                                                    ->get()
-                                                    ->mapWithKeys(function ($tool) {
-                                                        $label = "{$tool->asset_tag} - " . ($tool->item?->name ?? 'Tool');
-                                                        if ($tool->serial_number) {
-                                                            $label .= " [SN: {$tool->serial_number}]";
-                                                        }
-
-                                                        return [$tool->id => $label];
-                                                    });
-                                            })
-                                            ->getOptionLabelUsing(function ($value) {
-                                                $tool = ToolAsset::with('item')
-                                                    ->where('ownership_type', 'owned')
-                                                    ->find($value);
-                                                if (! $tool) {
-                                                    return (string) $value;
-                                                }
-
-                                                $label = "{$tool->asset_tag} - " . ($tool->item?->name ?? 'Tool');
-                                                if ($tool->serial_number) {
-                                                    $label .= " [SN: {$tool->serial_number}]";
-                                                }
-
-                                                return $label;
-                                            })
-                                            ->searchable()
-                                            ->required(),
-                                    ])
-                                    ->defaultItems(0),
-                            ]),
-
-                        Section::make('Daftar Material yang Dimutasi')
-                            ->description('Material consumable yang dipotong dari gudang asal dan ditambahkan ke gudang tujuan')
-                            ->columnSpan(1)
+                Section::make('Daftar Barang yang Dimutasi')
+                            ->description('Semua kategori dihitung per kuantitas. Sublokasi tujuan dapat diisi untuk lokasi rak/box.')
                             ->components([
                                 Repeater::make('consumableItems')
                                     ->relationship('consumableItems')
-                                    ->label('Material Consumable')
-                                    ->addActionLabel('Tambah Material Mutasi')
-                                    ->columns(2)
+                                    ->label('Barang')
+                                    ->addActionLabel('Tambah Barang Mutasi')
+                                    ->columns(4)
                                     ->components([
                                         Select::make('item_id')
-                                            ->label('Pilih Material')
+                                            ->label('Pilih Master Item')
                                             ->placeholder(fn ($get) => ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id'))
                                                 ? 'Pilih material...'
                                                 : 'Pilih Gudang Asal Terlebih Dahulu')
@@ -158,13 +90,15 @@ class WarehouseTransferForm
                                                 $stocks = ConsumableStock::with('item')
                                                     ->where('warehouse_id', $sourceId)
                                                     ->where('quantity', '>', 0)
+                                                    ->where('condition', 'good')
                                                     ->get();
 
-                                                $options = $stocks->mapWithKeys(function ($stock) {
+                                                $options = $stocks->groupBy('item_id')->mapWithKeys(function ($itemStocks) {
+                                                    $stock = $itemStocks->first();
                                                     $name = $stock->item?->name ?? 'Item';
                                                     $unit = $stock->item?->unit ?? 'Unit';
 
-                                                    return [$stock->item_id => "{$name} (Stok Asal: {$stock->quantity} {$unit})"];
+                                                    return [$stock->item_id => "{$stock->item?->item_code} — {$name} (Stok Asal: {$itemStocks->sum('quantity')} {$unit})"];
                                                 })->toArray();
 
                                                 if ($state && ! isset($options[$state])) {
@@ -185,6 +119,17 @@ class WarehouseTransferForm
                                             ->live()
                                             ->columnSpan(1),
 
+                                        TextInput::make('source_location')
+                                            ->label('Sublokasi Asal')
+                                            ->placeholder('Contoh: BOX 1 / RAK 3')
+                                            ->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state)))
+                                            ->maxLength(255),
+                                        TextInput::make('destination_location')
+                                            ->label('Sublokasi Tujuan')
+                                            ->placeholder('Contoh: RAK 2')
+                                            ->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state)))
+                                            ->maxLength(255),
+
                                         TextInput::make('quantity')
                                             ->label('Jumlah Mutasi')
                                             ->numeric()
@@ -196,7 +141,8 @@ class WarehouseTransferForm
                                                 if (! $sourceId || ! $itemId) {
                                                     return null;
                                                 }
-                                                $stock = ConsumableStock::where('warehouse_id', $sourceId)->where('item_id', $itemId)->first();
+                                                $location = trim((string) $get('source_location'));
+                                                $stock = ConsumableStock::where('warehouse_id', $sourceId)->where('item_id', $itemId)->where('storage_location', $location)->where('condition', 'good')->first();
 
                                                 return $stock?->quantity ?? 1;
                                             })
@@ -206,7 +152,8 @@ class WarehouseTransferForm
                                                 if (! $sourceId || ! $itemId) {
                                                     return null;
                                                 }
-                                                $stock = ConsumableStock::where('warehouse_id', $sourceId)->where('item_id', $itemId)->first();
+                                                $location = trim((string) $get('source_location'));
+                                                $stock = ConsumableStock::where('warehouse_id', $sourceId)->where('item_id', $itemId)->where('storage_location', $location)->where('condition', 'good')->first();
 
                                                 return $stock ? "Maksimum: {$stock->quantity}" : null;
                                             })
@@ -215,7 +162,6 @@ class WarehouseTransferForm
                                     ])
                                     ->defaultItems(0),
                             ]),
-                    ]),
             ]);
     }
 }

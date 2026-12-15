@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\DeliveryOrderOut;
 use App\Models\DoOutConsumableItem;
-use App\Models\DoOutToolItem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -18,12 +17,6 @@ class CloseDeliveryOrderOut
 
             if (! in_array($doOut->status, ['dispatched', 'partially_returned'], true)) {
                 throw ValidationException::withMessages(['status' => 'DO Out ini sudah tidak berstatus aktif.']);
-            }
-
-            if (DoOutToolItem::query()->where('do_out_id', $doOut->id)->where('status', 'on_site')->exists()) {
-                throw ValidationException::withMessages([
-                    'status' => 'Masih ada alat/mesin di lapangan. Catat pengembaliannya atau tandai hilang melalui transaksi DO Return sebelum menyelesaikan DO.',
-                ]);
             }
 
             $lines = DoOutConsumableItem::query()
@@ -40,7 +33,7 @@ class CloseDeliveryOrderOut
 
             if ($expectedIds !== $providedIds) {
                 throw ValidationException::withMessages([
-                    'status' => 'Daftar sisa consumable berubah. Muat ulang halaman lalu ulangi penyelesaian DO.',
+                    'status' => 'Daftar sisa barang berubah. Muat ulang halaman lalu ulangi penyelesaian DO.',
                 ]);
             }
 
@@ -50,12 +43,19 @@ class CloseDeliveryOrderOut
                     continue;
                 }
 
-                $consumed = filter_var($dispositions[$line->id]['qty_consumed'] ?? null, FILTER_VALIDATE_INT);
+                $isTrackableEquipment = in_array($line->item?->type, ['tools', 'machinery'], true);
+                $consumed = filter_var($dispositions[$line->id]['qty_consumed'] ?? ($isTrackableEquipment ? 0 : null), FILTER_VALIDATE_INT);
                 $lost = filter_var($dispositions[$line->id]['qty_lost'] ?? null, FILTER_VALIDATE_INT);
 
                 if ($consumed === false || $lost === false || $consumed < 0 || $lost < 0 || $consumed + $lost !== $remaining) {
                     throw ValidationException::withMessages([
                         'status' => "Sisa {$line->item?->name} harus dialokasikan seluruhnya sebagai terpakai atau hilang.",
+                    ]);
+                }
+
+                if ($isTrackableEquipment && $consumed > 0) {
+                    throw ValidationException::withMessages([
+                        'status' => "{$line->item?->name} adalah alat/mesin; sisa hanya boleh dicatat kembali melalui DO Return atau sebagai hilang.",
                     ]);
                 }
 

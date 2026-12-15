@@ -44,11 +44,6 @@ class DeliveryOrderReturn extends Model
         return $this->belongsTo(User::class, 'receiver_user_id');
     }
 
-    public function toolItems(): HasMany
-    {
-        return $this->hasMany(DoReturnToolItem::class, 'do_return_id');
-    }
-
     public function consumableItems(): HasMany
     {
         return $this->hasMany(DoReturnConsumableItem::class, 'do_return_id');
