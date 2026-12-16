@@ -16,6 +16,7 @@ class ItemForm
             ->components([
                 TextInput::make('item_code')
                     ->label('Kode Item')
+                    ->placeholder('Contoh: SP1010680000')
                     ->required()
                     ->unique(ignoreRecord: true)
                     ->disabled(fn (?Item $record): bool => $record?->hasOperationalRecords() ?? false)
@@ -25,10 +26,12 @@ class ItemForm
                     ->maxLength(255),
                 TextInput::make('name')
                     ->label('Nama Item / Material')
+                    ->placeholder('Contoh: Combination Wrench / Kunci Ring Pas — Size: 19 mm')
                     ->required()
                     ->maxLength(255),
                 Select::make('type')
                     ->label('Tipe Item')
+                    ->placeholder('Pilih kategori barang...')
                     ->options([
                         'consumable' => 'Consumable (Bahan Habis Pakai)',
                         'tools' => 'Tools',
@@ -52,6 +55,7 @@ class ItemForm
                     ->helperText('Batas peringatan restock'),
                 Textarea::make('description')
                     ->label('Deskripsi')
+                    ->placeholder('Contoh: Spesifikasi, ukuran, model, atau informasi pembeda barang.')
                     ->rows(3)
                     ->columnSpanFull(),
             ]);
