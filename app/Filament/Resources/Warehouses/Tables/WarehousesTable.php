@@ -44,12 +44,13 @@ class WarehousesTable
                         default => $state,
                     }),
                 TextColumn::make('available_tools_count')
-                    ->label('Stok Tools & Machinery')
+                    ->label('Total Kuantitas Stok Baik')
                     ->badge()
                     ->color('success')
-                    ->getStateUsing(fn ($record) => (int) $record->consumableStocks()->where('condition', 'good')
-                            ->whereHas('item', fn ($query) => $query->whereIn('type', ['tools', 'machinery']))
-                            ->sum('quantity')),
+                    ->getStateUsing(fn ($record) => (int) $record->consumableStocks()
+                        ->where('condition', 'good')
+                        ->sum('quantity'))
+                    ->description('Semua kategori barang dengan kondisi baik.'),
                 TextColumn::make('consumable_types_count')
                     ->label('Jenis Item Dengan Stok')
                     ->badge()
@@ -71,8 +72,7 @@ class WarehousesTable
                         'site' => 'Virtual / Proyek',
                     ]),
             ])
-            ->recordAction('view')
-            ->recordUrl(null)
+            ->recordUrl(fn ($record): string => WarehouseResource::getUrl('view', ['record' => $record]))
             ->recordActions([
                 Action::make('view')
                     ->label('Detail')
