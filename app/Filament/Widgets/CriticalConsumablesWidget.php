@@ -15,8 +15,8 @@ class CriticalConsumablesWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Peringatan: Barang dengan Stok Kritis')
-            ->description('Master Item dengan saldo stok baik di bawah batas minimum')
+            ->heading('Stok Kritis')
+            ->description('Item di bawah batas minimum. Defisit dihitung dari stok baik seluruh gudang.')
             ->query(
                 Item::query()
                     ->whereRaw('(SELECT COALESCE(SUM(quantity), 0) FROM consumable_stocks WHERE consumable_stocks.item_id = items.id AND consumable_stocks.condition = ?) < items.minimum_stock', ['good'])
@@ -28,6 +28,7 @@ class CriticalConsumablesWidget extends TableWidget
                     ->weight('bold'),
                 TextColumn::make('name')
                     ->label('Nama Barang'),
+                TextColumn::make('type')->label('Kategori')->badge(),
                 TextColumn::make('unit')
                     ->label('Satuan'),
                 TextColumn::make('total_stock')

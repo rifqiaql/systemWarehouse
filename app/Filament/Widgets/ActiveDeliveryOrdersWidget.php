@@ -17,7 +17,7 @@ class ActiveDeliveryOrdersWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Daftar Pengiriman DO Aktif (Barang Masih di Lapangan)')
+            ->heading('DO Aktif')
             ->description('Surat Jalan Keluar yang belum dikembalikan atau baru dikembalikan sebagian')
             ->query(
                 DeliveryOrderOut::query()
