@@ -77,6 +77,10 @@ class WarehouseTransferForm
                                     ->relationship('consumableItems')
                                     ->label('Barang')
                                     ->addActionLabel('Tambah Barang Mutasi')
+                                    ->itemLabel(fn (array $state): ?string => filled($state['item_id'] ?? null)
+                                        ? (\App\Models\Item::find($state['item_id'])?->name ?? 'Barang terpilih') . ' — Qty ' . ($state['quantity'] ?? 1)
+                                        : 'Barang mutasi baru')
+                                    ->collapsible()
                                     ->columns(4)
                                     ->components([
                                         Select::make('item_id')

@@ -83,6 +83,10 @@ class DeliveryOrderReturnForm
                                     ->relationship('consumableItems')
                                     ->label('Barang / Material')
                                     ->addActionLabel('Tambah Barang Kembali')
+                                    ->itemLabel(fn (array $state): ?string => filled($state['do_out_consumable_item_id'] ?? null)
+                                        ? (DoOutConsumableItem::with('item')->find($state['do_out_consumable_item_id'])?->item?->name ?? 'Barang DO') . ' — Qty ' . ($state['qty_returned'] ?? 1)
+                                        : 'Barang retur baru')
+                                    ->collapsible()
                                     ->columns(4)
                                     ->components([
                                         Select::make('do_out_consumable_item_id')

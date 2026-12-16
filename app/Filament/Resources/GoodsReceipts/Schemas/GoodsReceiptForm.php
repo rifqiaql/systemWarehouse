@@ -60,6 +60,10 @@ class GoodsReceiptForm
                         Repeater::make('items')
                             ->label('Daftar Barang')
                             ->addActionLabel('Tambah Barang')
+                            ->itemLabel(fn (array $state): ?string => filled($state['item_id'] ?? null)
+                                ? (Item::find($state['item_id'])?->name ?? 'Barang terpilih') . ' — Qty ' . ($state['qty_received'] ?? 1)
+                                : 'Barang baru')
+                            ->collapsible()
                             ->columns(3)
                             ->schema([
                                 Select::make('item_id')

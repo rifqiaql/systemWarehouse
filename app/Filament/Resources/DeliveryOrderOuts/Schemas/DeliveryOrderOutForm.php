@@ -21,6 +21,7 @@ class DeliveryOrderOutForm
         return $schema
             ->components([
                 Section::make('Informasi Surat Jalan')
+                    ->description('Pilih satu gudang asal untuk setiap DO. Jika pengiriman berasal dari gudang lain, buat DO terpisah agar stok dan retur tetap terlacak dengan benar.')
                     ->columns(3)
                     ->columnSpanFull()
                     ->components([
@@ -84,6 +85,10 @@ class DeliveryOrderOutForm
                                     ->relationship('consumableItems')
                                     ->label('Barang')
                                     ->addActionLabel('Tambah Barang')
+                                    ->itemLabel(fn (array $state): ?string => filled($state['item_id'] ?? null)
+                                        ? (\App\Models\Item::find($state['item_id'])?->name ?? 'Barang terpilih') . ' — Qty ' . ($state['qty_dispatched'] ?? 1)
+                                        : 'Barang baru')
+                                    ->collapsible()
                                     ->columns(3)
                                     ->components([
                                         Select::make('item_id')
