@@ -49,6 +49,7 @@ class ConsumableStocksRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (\Illuminate\Database\Eloquent\Builder $query) => $query->where('quantity', '>', 0))
             ->columns([
                 TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('item.type')
