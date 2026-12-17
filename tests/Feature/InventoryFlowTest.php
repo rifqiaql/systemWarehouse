@@ -19,6 +19,7 @@ use App\Services\CloseDeliveryOrderOut;
 use App\Services\DispatchDeliveryOrderOut;
 use App\Services\ProcessDeliveryOrderReturn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -118,6 +119,21 @@ class InventoryFlowTest extends TestCase
         $this->assertSame(4, InventoryMovement::query()->where('movement_type', 'condition_change')->count());
     }
 
+    public function test_non_admin_cannot_close_a_delivery_order(): void
+    {
+        [, , , , $out] = $this->makeDeliveryOrder(quantity: 2);
+        $user = User::query()->create([
+            'name' => 'Procurement Test',
+            'email' => 'procurement-test@example.com',
+            'password' => 'password',
+            'role' => 'procurement',
+        ]);
+        $this->actingAs($user);
+
+        $this->expectException(AuthorizationException::class);
+        app(CloseDeliveryOrderOut::class)->handle($out, [], $user->id, 'Tes akses');
+    }
+
     public function test_warehouse_transfer_moves_quantity_between_locations_and_records_both_legs(): void
     {
         [$user, $source, $destination, $item] = $this->makeInventory();
@@ -189,6 +205,7 @@ class InventoryFlowTest extends TestCase
             'password' => 'password',
             'role' => 'admin',
         ]);
+        $this->actingAs($user);
         $source = Warehouse::query()->create(['code' => 'WH-T1', 'name' => 'Warehouse Test 1', 'type' => 'main']);
         $destination = Warehouse::query()->create(['code' => 'WH-T2', 'name' => 'Warehouse Test 2', 'type' => 'main']);
         $item = Item::query()->create([

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DeliveryOrderOut;
 use App\Models\DoOutConsumableItem;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class CloseDeliveryOrderOut
@@ -12,6 +13,9 @@ class CloseDeliveryOrderOut
     /** @param array<int, array{qty_consumed: int|string, qty_lost: int|string}> $dispositions */
     public function handle(DeliveryOrderOut $deliveryOrderOut, array $dispositions, int $userId, ?string $notes = null): void
     {
+        Gate::authorize('close', $deliveryOrderOut);
+        $userId = (int) auth()->id();
+
         DB::transaction(function () use ($deliveryOrderOut, $dispositions, $userId, $notes): void {
             $doOut = DeliveryOrderOut::query()->lockForUpdate()->findOrFail($deliveryOrderOut->getKey());
 

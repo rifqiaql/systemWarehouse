@@ -18,6 +18,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Storage;
 
 class ItemsTable
 {
@@ -95,15 +96,17 @@ class ItemsTable
                             ->label('Pilih File CSV')
                             ->disk('local')
                             ->directory('temp-imports')
+                            ->maxSize(5120)
                             ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel'])
                             ->helperText('Format CSV: Kode Item, Nama Item, Tipe (Tools/Machinery/Consumable/Sparepart), Satuan, Min Stok, Deskripsi')
                             ->required(),
                     ])
                     ->action(function (array $data) {
-                        $fullPath = storage_path('app/' . $data['csv_file']);
-                        $count = ExportImportService::importItems($fullPath);
-                        if (file_exists($fullPath)) {
-                            @unlink($fullPath);
+                        $fullPath = Storage::disk('local')->path($data['csv_file']);
+                        try {
+                            $count = ExportImportService::importItems($fullPath);
+                        } finally {
+                            Storage::disk('local')->delete($data['csv_file']);
                         }
                         Notification::make()
                             ->title("Import Berhasil")

@@ -4,13 +4,18 @@ namespace App\Services;
 
 use App\Models\GoodsReceipt;
 use App\Models\Item;
+use App\Models\Warehouse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class RegisterGoodsReceipt
 {
     public function handle(array $data, ?int $receiverId): GoodsReceipt
     {
+        Gate::authorize('create', GoodsReceipt::class);
+        $receiverId = (int) auth()->id();
+
         return DB::transaction(function () use ($data, $receiverId): GoodsReceipt {
             $items = collect($data['items'] ?? [])->values();
             if ($items->isEmpty()) {
@@ -58,6 +63,9 @@ class RegisterGoodsReceipt
                     'condition' => $condition,
                 ];
             });
+
+            $warehouse = Warehouse::query()->findOrFail($data['warehouse_id'] ?? null);
+            Gate::authorize('view', $warehouse);
 
             $receipt = GoodsReceipt::query()->create([
                 'receipt_number' => $data['receipt_number'],

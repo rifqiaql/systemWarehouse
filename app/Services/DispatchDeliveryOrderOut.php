@@ -5,12 +5,15 @@ namespace App\Services;
 use App\Models\DeliveryOrderOut;
 use App\Models\Project;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class DispatchDeliveryOrderOut
 {
     public function handle(DeliveryOrderOut $deliveryOrderOut): void
     {
+        Gate::authorize('create', DeliveryOrderOut::class);
+
         DB::transaction(function () use ($deliveryOrderOut): void {
             $record = DeliveryOrderOut::query()
                 ->lockForUpdate()

@@ -5,7 +5,9 @@ namespace App\Filament\Resources\WarehouseTransfers\Pages;
 use App\Filament\Resources\WarehouseTransfers\WarehouseTransferResource;
 use App\Models\ConsumableStock;
 use App\Models\Item;
+use App\Models\WarehouseTransfer;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class CreateWarehouseTransfer extends CreateRecord
@@ -20,6 +22,10 @@ class CreateWarehouseTransfer extends CreateRecord
     protected function afterCreate(): void
     {
         $record = $this->record;
+
+        Gate::authorize('create', WarehouseTransfer::class);
+        Gate::authorize('view', $record->sourceWarehouse);
+        Gate::authorize('view', $record->destinationWarehouse);
 
         // Filament's create transaction includes the record and its relationship rows.
         // Throwing here rolls all of them back together with the stock updates.

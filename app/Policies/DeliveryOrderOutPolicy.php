@@ -27,6 +27,11 @@ class DeliveryOrderOutPolicy
         return false;
     }
 
+    public function close(User $user, DeliveryOrderOut $deliveryOrderOut): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function delete(User $user, DeliveryOrderOut $deliveryOrderOut): bool
     {
         return false;

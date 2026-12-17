@@ -6,7 +6,9 @@ use App\Models\ConsumableStock;
 use App\Models\ConsumableStockAdjustment;
 use App\Models\Item;
 use App\Models\InventoryMovement;
+use App\Models\Warehouse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class AdjustConsumableStock
@@ -14,12 +16,16 @@ class AdjustConsumableStock
     public function handle(int $warehouseId, int $itemId, int $userId, array $data): ConsumableStockAdjustment
     {
         return DB::transaction(function () use ($warehouseId, $itemId, $userId, $data): ConsumableStockAdjustment {
+            Gate::authorize('update', Warehouse::query()->findOrFail($warehouseId));
+            $userId = (int) auth()->id();
             $item = Item::query()->lockForUpdate()->findOrFail($itemId);
-            $change = (int) ($data['quantity_change'] ?? 0);
+            $rawChange = filter_var($data['quantity_change'] ?? null, FILTER_VALIDATE_INT);
+            $change = $rawChange === false ? 0 : $rawChange;
             $location = mb_strtoupper(trim((string) ($data['storage_location'] ?? '')));
             $condition = (string) ($data['condition'] ?? 'good');
             $reason = trim((string) ($data['reason'] ?? ''));
-            if ($change === 0 || $reason === '') {
+            if ($rawChange === false || $change === 0 || $reason === '' || mb_strlen($reason) > 2000
+                || mb_strlen($location) > 255 || ! in_array($condition, ['good', 'damaged'], true)) {
                 throw ValidationException::withMessages(['reason' => 'Isi jumlah penyesuaian dan alasan yang jelas.']);
             }
 
@@ -75,6 +81,8 @@ class AdjustConsumableStock
     public function reclassify(int $warehouseId, int $itemId, int $userId, string $location, string $from, string $to, int $quantity, string $reason): void
     {
         DB::transaction(function () use ($warehouseId, $itemId, $userId, $location, $from, $to, $quantity, $reason): void {
+            Gate::authorize('update', Warehouse::query()->findOrFail($warehouseId));
+            $userId = (int) auth()->id();
             Item::query()->lockForUpdate()->findOrFail($itemId);
             $location = mb_strtoupper(trim($location));
             if (! in_array($from, ['good', 'damaged'], true) || ! in_array($to, ['good', 'damaged'], true)

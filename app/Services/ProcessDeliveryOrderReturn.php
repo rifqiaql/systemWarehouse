@@ -6,12 +6,15 @@ use App\Models\DeliveryOrderOut;
 use App\Models\DeliveryOrderReturn;
 use App\Models\DoOutConsumableItem;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class ProcessDeliveryOrderReturn
 {
     public function handle(DeliveryOrderReturn $deliveryOrderReturn): void
     {
+        Gate::authorize('create', DeliveryOrderReturn::class);
+
         DB::transaction(function () use ($deliveryOrderReturn): void {
             $record = DeliveryOrderReturn::query()
                 ->lockForUpdate()

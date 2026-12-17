@@ -5,7 +5,11 @@ namespace App\Services;
 use App\Models\DoOutConsumableItem;
 use App\Models\Item;
 use App\Models\Project;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -19,6 +23,8 @@ class ExportImportService
      */
     public static function exportItems(): StreamedResponse
     {
+        Gate::authorize('viewAny', Item::class);
+
         $filename = 'Master_Items_' . date('Ymd_His') . '.xlsx';
 
         return response()->streamDownload(function () {
@@ -76,17 +82,17 @@ class ExportImportService
                 $statusText = $isLow ? 'KRITIS (DI BAWAH MIN)' : 'AMAN (READY)';
 
                 $sheet->setCellValue("A{$row}", $idx + 1);
-                $sheet->setCellValue("B{$row}", $item->item_code);
-                $sheet->setCellValue("C{$row}", $item->name);
+                self::setTextCell($sheet, "B{$row}", $item->item_code);
+                self::setTextCell($sheet, "C{$row}", $item->name);
                 $sheet->setCellValue("D{$row}", match ($item->type) {
                     'consumable' => 'Consumable', 'tools' => 'Tools', 'machinery' => 'Machinery', 'sparepart' => 'Sparepart',
                     default => $item->type,
                 });
-                $sheet->setCellValue("E{$row}", $item->unit);
+                self::setTextCell($sheet, "E{$row}", $item->unit);
                 $sheet->setCellValue("F{$row}", $item->minimum_stock);
                 $sheet->setCellValue("G{$row}", $totalStock);
                 $sheet->setCellValue("H{$row}", $statusText);
-                $sheet->setCellValue("I{$row}", $item->description ?: '-');
+                self::setTextCell($sheet, "I{$row}", $item->description ?: '-');
 
                 // Zebra striping
                 if ($row % 2 === 0) {
@@ -140,6 +146,15 @@ class ExportImportService
      */
     public static function importItems(string $filePath): int
     {
+        Gate::authorize('create', Item::class);
+
+        $root = realpath(Storage::disk('local')->path(''));
+        $resolvedPath = realpath($filePath);
+        if (! $root || ! $resolvedPath || ! str_starts_with($resolvedPath, $root . DIRECTORY_SEPARATOR)
+            || strtolower(pathinfo($resolvedPath, PATHINFO_EXTENSION)) !== 'csv') {
+            throw ValidationException::withMessages(['csv_file' => 'File import tidak valid atau tidak berada di folder upload yang diizinkan.']);
+        }
+
         $count = 0;
         if (! file_exists($filePath)) {
             return 0;
@@ -206,6 +221,8 @@ class ExportImportService
      */
     public static function exportProjectUsage(Project $project): StreamedResponse
     {
+        Gate::authorize('view', $project);
+
         $cleanCode = preg_replace('/[^A-Za-z0-9\-]/', '_', $project->project_code);
         $filename = "Laporan_Pemakaian_{$cleanCode}_" . date('Ymd_His') . '.xlsx';
 
@@ -245,10 +262,10 @@ class ExportImportService
                     if (str_contains($pos, ':')) {
                         $sheet->mergeCells($pos);
                         $firstCell = explode(':', $pos)[0];
-                        $sheet->setCellValue($firstCell, $val);
+                        self::setTextCell($sheet, $firstCell, $val);
                         $sheet->getStyle($firstCell)->getFont()->setBold(true)->setSize(10)->getColor()->setRGB('1E293B');
                     } else {
-                        $sheet->setCellValue($pos, $val);
+                        self::setTextCell($sheet, $pos, $val);
                         $sheet->getStyle($pos)->getFont()->setBold(true)->setSize(9)->getColor()->setRGB('475569');
                         $sheet->getStyle($pos)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
                     }
@@ -317,14 +334,14 @@ class ExportImportService
                     $netUsage = $c->qty_dispatched - $c->qty_returned;
 
                     $sheet->setCellValue("A{$currRow}", $idx + 1);
-                    $sheet->setCellValue("B{$currRow}", $c->deliveryOrderOut?->do_number);
-                    $sheet->setCellValue("C{$currRow}", $c->deliveryOrderOut?->do_date?->format('d/m/Y') ?? '-');
-                    $sheet->setCellValue("D{$currRow}", $c->item?->item_code);
-                    $sheet->setCellValue("E{$currRow}", $c->item?->name);
+                    self::setTextCell($sheet, "B{$currRow}", $c->deliveryOrderOut?->do_number);
+                    self::setTextCell($sheet, "C{$currRow}", $c->deliveryOrderOut?->do_date?->format('d/m/Y') ?? '-');
+                    self::setTextCell($sheet, "D{$currRow}", $c->item?->item_code);
+                    self::setTextCell($sheet, "E{$currRow}", $c->item?->name);
                     $sheet->setCellValue("F{$currRow}", $c->qty_dispatched);
                     $sheet->setCellValue("G{$currRow}", $c->qty_returned);
                     $sheet->setCellValue("H{$currRow}", "=F{$currRow}-G{$currRow}");
-                    $sheet->setCellValue("I{$currRow}", $c->item?->unit);
+                    self::setTextCell($sheet, "I{$currRow}", $c->item?->unit);
 
                     if ($currRow % 2 === 0) {
                         $sheet->getStyle("A{$currRow}:I{$currRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
@@ -380,5 +397,10 @@ class ExportImportService
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'max-age=0',
         ]);
+    }
+
+    private static function setTextCell(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet, string $coordinate, mixed $value): void
+    {
+        $sheet->setCellValueExplicit($coordinate, (string) ($value ?? ''), DataType::TYPE_STRING);
     }
 }
