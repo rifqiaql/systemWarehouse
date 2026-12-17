@@ -40,6 +40,7 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::hex('E95B2A'),
             ])
             ->brandName('PT. Waskita Adhi Sejahtera')
+            ->favicon(asset('images/was-mark.png'))
             ->brandLogo(fn () => new HtmlString(view('filament.brand')->render()))
             ->brandLogoHeight('2.75rem')
             ->renderHook(

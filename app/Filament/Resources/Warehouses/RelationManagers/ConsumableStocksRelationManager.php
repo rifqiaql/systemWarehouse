@@ -19,7 +19,7 @@ use Filament\Tables\Table;
 class ConsumableStocksRelationManager extends RelationManager
 {
     protected static string $relationship = 'consumableStocks';
-    protected static ?string $title = 'Saldo Stok Barang';
+    protected static ?string $title = 'Rincian Saldo';
 
     public function form(Schema $schema): Schema
     {
@@ -28,8 +28,8 @@ class ConsumableStocksRelationManager extends RelationManager
                 Select::make('item_id')
                     ->label('Master Item')
                     ->placeholder('Pilih barang atau cari kode SP/nama...')
-                    ->options(fn (): array => self::searchItems())
-                    ->getSearchResultsUsing(fn (string $search): array => self::searchItems($search))
+                    ->options(fn (): array => self::searchItems(null, (int) $this->getOwnerRecord()->getKey()))
+                    ->getSearchResultsUsing(fn (string $search): array => self::searchItems($search, (int) $this->getOwnerRecord()->getKey()))
                     ->getOptionLabelUsing(fn ($value): ?string => self::itemLabel($value))
                     ->searchable()
                     ->searchPrompt('Cari kode SP atau nama barang...')
@@ -87,14 +87,14 @@ class ConsumableStocksRelationManager extends RelationManager
                     ->sortable(),
             ])
             ->headerActions([
-                Action::make('adjustStock')
+                Action::make('adjustWarehouseStock')
                     ->label('Penyesuaian Stok')
                     ->schema([
                         Select::make('item_id')
                             ->label('Master Item')
                             ->placeholder('Pilih barang atau cari kode SP/nama...')
-                            ->options(fn (): array => self::searchItems())
-                            ->getSearchResultsUsing(fn (string $search): array => self::searchItems($search))
+                            ->options(fn (): array => self::searchItems(null, (int) $this->getOwnerRecord()->getKey()))
+                            ->getSearchResultsUsing(fn (string $search): array => self::searchItems($search, (int) $this->getOwnerRecord()->getKey()))
                             ->getOptionLabelUsing(fn ($value): ?string => self::itemLabel($value))
                             ->searchable()
                             ->searchPrompt('Cari kode SP atau nama barang...')
@@ -151,8 +151,8 @@ class ConsumableStocksRelationManager extends RelationManager
                 Action::make('adjustStock')
                     ->label('Penyesuaian Stok')
                     ->schema([
-                        TextInput::make('storage_location')->label('Sublokasi')->default(fn ($record) => $record->storage_location)->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state))),
-                        Select::make('condition')->label('Kondisi Stok')->options(['good' => 'Baik', 'damaged' => 'Rusak'])->default(fn ($record) => $record->condition)->required(),
+                        TextInput::make('storage_location')->label('Sublokasi')->default(fn ($record) => $record?->storage_location ?? '')->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state))),
+                        Select::make('condition')->label('Kondisi Stok')->options(['good' => 'Baik', 'damaged' => 'Rusak'])->default(fn ($record) => $record?->condition ?? 'good')->required(),
                         TextInput::make('quantity_change')
                             ->label('Perubahan Jumlah')
                             ->numeric()
@@ -208,9 +208,12 @@ class ConsumableStocksRelationManager extends RelationManager
 
     }
 
-    private static function searchItems(?string $search = null): array
+    private static function searchItems(?string $search = null, ?int $warehouseId = null): array
     {
-        $query = Item::query()->orderBy('item_code');
+        $query = Item::query()
+            ->whereHas('consumableStocks', fn ($stockQuery) => $stockQuery->where('warehouse_id', $warehouseId))
+            ->withSum(['consumableStocks as warehouse_quantity' => fn ($stockQuery) => $stockQuery->where('warehouse_id', $warehouseId)], 'quantity')
+            ->orderBy('item_code');
 
         if (filled($search)) {
             $term = '%' . mb_strtolower(trim($search)) . '%';
@@ -220,7 +223,7 @@ class ConsumableStocksRelationManager extends RelationManager
         }
 
         return $query->limit(50)->get()
-            ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} ({$item->unit})"])
+            ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} (Saldo gudang: {$item->warehouse_quantity} {$item->unit})"])
             ->all();
     }
 

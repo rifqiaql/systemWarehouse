@@ -7,6 +7,7 @@ use App\Filament\Resources\Warehouses\Pages\EditWarehouse;
 use App\Filament\Resources\Warehouses\Pages\ListWarehouses;
 use App\Filament\Resources\Warehouses\Pages\ViewWarehouse;
 use App\Filament\Resources\Warehouses\RelationManagers\ConsumableStocksRelationManager;
+use App\Filament\Resources\Warehouses\RelationManagers\StockSummaryRelationManager;
 use App\Filament\Resources\Warehouses\Schemas\WarehouseForm;
 use App\Filament\Resources\Warehouses\Tables\WarehousesTable;
 use App\Models\Warehouse;
@@ -60,6 +61,7 @@ class WarehouseResource extends Resource
     public static function getRelations(): array
     {
         return [
+            StockSummaryRelationManager::class,
             ConsumableStocksRelationManager::class,
         ];
     }
