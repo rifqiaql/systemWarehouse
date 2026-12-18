@@ -9,7 +9,7 @@ use Filament\Widgets\TableWidget;
 
 class RecentInventoryActivityWidget extends TableWidget
 {
-    protected static ?int $sort = 4;
+    protected static ?int $sort = 7;
     protected int|string|array $columnSpan = 'full';
 
     public function table(Table $table): Table

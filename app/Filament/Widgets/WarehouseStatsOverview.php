@@ -11,12 +11,10 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class WarehouseStatsOverview extends StatsOverviewWidget
 {
-    protected static ?int $sort = 1;
+    protected static ?int $sort = 2;
 
     protected function getStats(): array
     {
-        $goodStock = (int) ConsumableStock::query()->where('condition', 'good')->sum('quantity');
-        $damagedStock = (int) ConsumableStock::query()->where('condition', 'damaged')->sum('quantity');
         $itemTypesInStock = (int) ConsumableStock::query()->where('quantity', '>', 0)->distinct('item_id')->count('item_id');
         $activeDeliveries = DeliveryOrderOut::whereIn('status', ['dispatched', 'partially_returned'])->count();
         $criticalItems = Item::query()
@@ -24,16 +22,6 @@ class WarehouseStatsOverview extends StatsOverviewWidget
             ->count();
 
         return [
-            Stat::make('Total Stok Baik', number_format($goodStock))
-                ->description('Kuantitas tersedia dari semua kategori')
-                ->descriptionIcon(Heroicon::OutlinedCheckCircle)
-                ->color('success'),
-
-            Stat::make('Total Stok Rusak', number_format($damagedStock))
-                ->description('Kuantitas semua kategori yang perlu ditindaklanjuti')
-                ->descriptionIcon(Heroicon::OutlinedExclamationTriangle)
-                ->color($damagedStock > 0 ? 'warning' : 'gray'),
-
             Stat::make('Jenis Item Tersedia', number_format($itemTypesInStock))
                 ->description('Kode item dengan saldo stok positif')
                 ->descriptionIcon(Heroicon::OutlinedCube)
