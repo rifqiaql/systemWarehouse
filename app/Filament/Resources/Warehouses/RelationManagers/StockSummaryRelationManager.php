@@ -17,6 +17,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
 
 class StockSummaryRelationManager extends RelationManager
@@ -46,6 +47,56 @@ class StockSummaryRelationManager extends RelationManager
                 ->orderBy('item_code'))
             ->heading('Ringkasan Stok Barang')
             ->description('Satu baris per item. Buka Detail untuk memeriksa saldo dan mencatat perubahan kondisi.')
+            ->headerActions([
+                Action::make('adjustWarehouseStock')
+                    ->label('Penyesuaian Stok')
+                    ->modalHeading('Penyesuaian Stok Gudang')
+                    ->modalSubmitActionLabel('Simpan Penyesuaian')
+                    ->visible(fn (): bool => Gate::allows('update', $this->getOwnerRecord()))
+                    ->schema([
+                        Select::make('item_id')
+                            ->label('Master Item')
+                            ->placeholder('Pilih barang atau cari kode SP/nama...')
+                            ->options(fn (): array => self::searchItems())
+                            ->getSearchResultsUsing(fn (string $search): array => self::searchItems($search))
+                            ->getOptionLabelUsing(fn ($value): ?string => self::itemLabel($value))
+                            ->searchable()
+                            ->searchPrompt('Cari kode SP atau nama barang...')
+                            ->required(),
+                        TextInput::make('storage_location')
+                            ->label('Sublokasi')
+                            ->placeholder('Kosongkan untuk lokasi umum; contoh RAK 2')
+                            ->dehydrateStateUsing(fn ($state): string => mb_strtoupper(trim((string) $state)))
+                            ->maxLength(255),
+                        Select::make('condition')
+                            ->label('Kondisi Stok')
+                            ->options(['good' => 'Baik', 'damaged' => 'Rusak'])
+                            ->default('good')
+                            ->required(),
+                        TextInput::make('quantity_change')
+                            ->label('Perubahan Jumlah')
+                            ->numeric()
+                            ->integer()
+                            ->rules(['not_in:0'])
+                            ->required()
+                            ->helperText('Positif menambah stok; negatif mengurangi stok. Tidak boleh melebihi saldo yang tersedia.'),
+                        Textarea::make('reason')
+                            ->label('Alasan Penyesuaian')
+                            ->placeholder('Contoh: Koreksi hasil stock opname.')
+                            ->rows(3)
+                            ->maxLength(2000)
+                            ->required()
+                            ->columnSpanFull(),
+                    ])
+                    ->action(function (array $data) use ($warehouseId): void {
+                        app(AdjustConsumableStock::class)->handle(
+                            $warehouseId,
+                            (int) $data['item_id'],
+                            (int) auth()->id(),
+                            $data,
+                        );
+                    }),
+            ])
             ->columns([
                 TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('item_code')->label('Kode Item')->searchable()->sortable()->weight('bold'),
@@ -66,6 +117,63 @@ class StockSummaryRelationManager extends RelationManager
                 ]),
             ])
             ->recordActions([
+                Action::make('adjustItemStock')
+                    ->label('Ubah Saldo')
+                    ->modalHeading(fn (Item $record): string => "Penyesuaian Stok — {$record->item_code}")
+                    ->modalDescription('Pilih saldo spesifik berdasarkan sublokasi dan kondisi. Angka negatif mengurangi stok, angka positif menambah stok.')
+                    ->modalSubmitActionLabel('Simpan Penyesuaian')
+                    ->modalWidth('2xl')
+                    ->visible(fn (): bool => Gate::allows('update', $this->getOwnerRecord()))
+                    ->schema(fn (Item $record): array => [
+                        Select::make('stock_id')
+                            ->label('Saldo yang disesuaikan')
+                            ->options(fn () => $record->consumableStocks()
+                                ->where('warehouse_id', $warehouseId)
+                                ->where('quantity', '>', 0)
+                                ->orderBy('storage_location')
+                                ->orderBy('condition')
+                                ->get()
+                                ->mapWithKeys(fn (ConsumableStock $stock): array => [
+                                    $stock->id => ($stock->storage_location ?: 'Umum') . ' — '
+                                        . ($stock->condition === 'damaged' ? 'Rusak' : 'Baik')
+                                        . " ({$stock->quantity} {$record->unit})",
+                                ])
+                                ->all())
+                            ->required(),
+                        TextInput::make('quantity_change')
+                            ->label('Perubahan Jumlah')
+                            ->numeric()
+                            ->integer()
+                            ->rules(['not_in:0'])
+                            ->required()
+                            ->helperText('Contoh: -3 mengurangi 3 unit; 2 menambah 2 unit. Stok tidak boleh menjadi negatif.'),
+                        Textarea::make('reason')
+                            ->label('Alasan Penyesuaian')
+                            ->placeholder('Contoh: Koreksi hasil stock opname.')
+                            ->rows(3)
+                            ->maxLength(2000)
+                            ->required()
+                            ->columnSpanFull(),
+                    ])
+                    ->action(function (Item $record, array $data) use ($warehouseId): void {
+                        $stock = ConsumableStock::query()
+                            ->whereKey($data['stock_id'])
+                            ->where('item_id', $record->id)
+                            ->where('warehouse_id', $warehouseId)
+                            ->firstOrFail();
+
+                        app(AdjustConsumableStock::class)->handle(
+                            $warehouseId,
+                            $record->id,
+                            (int) auth()->id(),
+                            [
+                                'storage_location' => $stock->storage_location,
+                                'condition' => $stock->condition,
+                                'quantity_change' => $data['quantity_change'],
+                                'reason' => $data['reason'],
+                            ],
+                        );
+                    }),
                 Action::make('stock_details')
                     ->label('Detail')
                     ->modalHeading(fn (Item $record) => "Detail Stok — {$record->item_code}")
@@ -119,5 +227,33 @@ class StockSummaryRelationManager extends RelationManager
             ->defaultSort('item_code')
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25);
+    }
+
+    /** @return array<int, string> */
+    private static function searchItems(?string $search = null): array
+    {
+        $query = Item::query()->orderBy('item_code');
+
+        if (filled($search)) {
+            $term = '%' . mb_strtolower(trim($search)) . '%';
+            $query->where(fn (Builder $itemQuery) => $itemQuery
+                ->whereRaw('LOWER(item_code) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(name) LIKE ?', [$term]));
+        }
+
+        return $query->limit(50)->get()
+            ->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->item_code} — {$item->name} ({$item->unit})"])
+            ->all();
+    }
+
+    private static function itemLabel(mixed $value): ?string
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        $item = Item::query()->find($value);
+
+        return $item ? "{$item->item_code} — {$item->name} ({$item->unit})" : null;
     }
 }
