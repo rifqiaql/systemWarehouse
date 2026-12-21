@@ -5,37 +5,85 @@ namespace App\Filament\Widgets;
 use App\Models\ConsumableStock;
 use App\Models\DeliveryOrderOut;
 use App\Models\Item;
+use App\Filament\Widgets\Concerns\InteractsWithWarehouseDashboardFilters;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\Gate;
 
 class WarehouseStatsOverview extends StatsOverviewWidget
 {
+    use InteractsWithWarehouseDashboardFilters;
+
     protected static ?int $sort = 2;
 
     protected function getStats(): array
     {
-        $itemTypesInStock = (int) ConsumableStock::query()->where('quantity', '>', 0)->distinct('item_id')->count('item_id');
-        $activeDeliveries = DeliveryOrderOut::whereIn('status', ['dispatched', 'partially_returned'])->count();
-        $criticalItems = Item::query()
-            ->whereRaw('(SELECT COALESCE(SUM(quantity), 0) FROM consumable_stocks WHERE consumable_stocks.item_id = items.id AND consumable_stocks.condition = ?) < items.minimum_stock', ['good'])
-            ->count();
+        $goodStockQuery = $this->applyDashboardWarehouseFilter(ConsumableStock::query());
+        $goodStock = (int) $goodStockQuery->where('condition', 'good')->sum('quantity');
 
-        return [
-            Stat::make('Jenis Item Tersedia', number_format($itemTypesInStock))
-                ->description('Kode item dengan saldo stok positif')
-                ->descriptionIcon(Heroicon::OutlinedCube)
-                ->color('info'),
+        $damagedStockQuery = $this->applyDashboardWarehouseFilter(ConsumableStock::query());
+        $damagedStock = (int) $damagedStockQuery->where('condition', 'damaged')->sum('quantity');
 
-            Stat::make('Surat Jalan DO Aktif', "{$activeDeliveries} Pengiriman")
-                ->description('Masih di site atau kembali sebagian')
-                ->descriptionIcon(Heroicon::OutlinedTruck)
-                ->color('primary'),
+        $configuredThresholds = Item::query()
+            ->where('type', 'consumable')
+            ->where('minimum_stock', '>', 0)
+            ->exists();
+        $criticalItems = null;
+        if ($configuredThresholds) {
+            $warehouseId = $this->dashboardWarehouseId();
+            $criticalQuery = Item::query()
+                ->where('type', 'consumable')
+                ->where('minimum_stock', '>', 0)
+                ->whereRaw('(SELECT COALESCE(SUM(quantity), 0) FROM consumable_stocks WHERE consumable_stocks.item_id = items.id AND consumable_stocks.condition = ?' . ($warehouseId !== null && $warehouseId !== -1 ? ' AND consumable_stocks.warehouse_id = ?' : '') . ') < items.minimum_stock',
+                    $warehouseId !== null && $warehouseId !== -1 ? ['good', $warehouseId] : ['good']);
 
-            Stat::make('Item Stok Kritis', number_format($criticalItems))
-                ->description('Semua kategori di bawah batas minimum')
+            if ($warehouseId === -1) {
+                $criticalQuery->whereRaw('1 = 0');
+            }
+
+            $criticalItems = $criticalQuery->count();
+        }
+
+        $stats = [
+            Stat::make('Total Stok Baik', number_format($goodStock))
+                ->description('Unit kondisi baik pada cakupan gudang terpilih')
+                ->descriptionIcon(Heroicon::OutlinedCheckCircle)
+                ->color('success'),
+            Stat::make('Total Stok Rusak', number_format($damagedStock))
+                ->description('Unit yang perlu diperiksa atau diperbaiki')
+                ->descriptionIcon(Heroicon::OutlinedExclamationTriangle)
+                ->color($damagedStock > 0 ? 'danger' : 'gray'),
+            Stat::make('Stok Kritis', $criticalItems === null ? 'Belum diatur' : number_format($criticalItems))
+                ->description($criticalItems === null
+                    ? 'Batas minimum Consumable belum diatur'
+                    : 'Consumable di bawah batas minimum pada cakupan terpilih')
                 ->descriptionIcon(Heroicon::OutlinedExclamationCircle)
-                ->color($criticalItems > 0 ? 'danger' : 'success'),
+                ->color($criticalItems === null ? 'gray' : ($criticalItems > 0 ? 'warning' : 'success')),
         ];
+
+        if (Gate::allows('viewAny', DeliveryOrderOut::class)) {
+            $activeDeliveriesQuery = DeliveryOrderOut::query()
+                ->whereIn('status', ['dispatched', 'partially_returned'])
+                ->whereHas('consumableItems', fn ($lineQuery) => $lineQuery
+                    ->whereColumn('qty_returned', '<', 'qty_dispatched')
+                    ->whereHas('item', fn ($itemQuery) => $itemQuery->whereIn('type', ['tools', 'machinery'])));
+
+            $warehouseId = $this->dashboardWarehouseId();
+            if ($warehouseId === -1) {
+                $activeDeliveriesQuery->whereRaw('1 = 0');
+            } elseif ($warehouseId !== null) {
+                $activeDeliveriesQuery->where('source_warehouse_id', $warehouseId);
+            }
+
+            array_splice($stats, 1, 0, [
+                Stat::make('DO Menunggu Pengembalian', number_format($activeDeliveriesQuery->count()))
+                    ->description('DO dengan Tools/Machinery yang belum kembali lengkap')
+                    ->descriptionIcon(Heroicon::OutlinedTruck)
+                    ->color('primary'),
+            ]);
+        }
+
+        return $stats;
     }
 }

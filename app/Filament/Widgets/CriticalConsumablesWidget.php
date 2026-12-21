@@ -12,6 +12,11 @@ class CriticalConsumablesWidget extends TableWidget
     protected static ?int $sort = 4;
     protected int | string | array $columnSpan = 'full';
 
+    public static function canView(): bool
+    {
+        return Item::query()->where('minimum_stock', '>', 0)->exists();
+    }
+
     public function table(Table $table): Table
     {
         return $table

@@ -20,6 +20,7 @@ class DeliveryOrderOutsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['sourceWarehouse', 'project', 'dispatcher']))
             ->columns([
                 TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('do_number')

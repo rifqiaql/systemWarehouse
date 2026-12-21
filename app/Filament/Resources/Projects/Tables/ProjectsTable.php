@@ -21,6 +21,7 @@ class ProjectsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('client'))
             ->columns([
                 TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('project_code')

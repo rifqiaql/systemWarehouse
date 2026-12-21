@@ -25,9 +25,9 @@ class ItemsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with([
-                'consumableStocks.warehouse',
-            ]))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->withSum(['consumableStocks as dashboard_total_stock' => fn (Builder $stockQuery) => $stockQuery->where('condition', 'good')], 'quantity')
+                ->withSum(['consumableStocks as dashboard_damaged_stock' => fn (Builder $stockQuery) => $stockQuery->where('condition', 'damaged')], 'quantity'))
             ->columns([
                 TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('item_code')
@@ -58,14 +58,14 @@ class ItemsTable
                 TextColumn::make('total_stock')
                     ->label('Stok Tersedia')
                     ->badge()
-                    ->getStateUsing(fn ($record) => $record->total_stock)
-                    ->color(fn ($record): string => $record->total_stock < $record->minimum_stock ? 'danger' : 'success')
-                    ->description(fn ($record) => $record->total_stock < $record->minimum_stock ? 'Di bawah batas minimum!' : null),
+                    ->getStateUsing(fn (Item $record): int => (int) $record->dashboard_total_stock)
+                    ->color(fn (Item $record): string => (int) $record->dashboard_total_stock < $record->minimum_stock ? 'danger' : 'success')
+                    ->description(fn (Item $record) => (int) $record->dashboard_total_stock < $record->minimum_stock ? 'Di bawah batas minimum!' : null),
                 TextColumn::make('damaged_stock_summary')
                     ->label('Indikasi Rusak')
                     ->badge()
-                    ->getStateUsing(fn (Item $record): string => self::damagedStockSummary($record))
-                    ->color(fn (Item $record): string => self::damagedStockColor($record))
+                    ->getStateUsing(fn (Item $record): string => (int) $record->dashboard_damaged_stock > 0 ? ((int) $record->dashboard_damaged_stock . ' rusak') : '—')
+                    ->color(fn (Item $record): string => (int) $record->dashboard_damaged_stock > 0 ? 'danger' : 'gray')
                     ->toggleable(),
                 TextColumn::make('minimum_stock')
                     ->label('Min. Stok')
@@ -145,7 +145,7 @@ class ItemsTable
                             ->schema([
                                 RepeatableEntry::make('consumableStocks')
                                     ->hiddenLabel()
-                                    ->state(fn (Item $record) => $record->consumableStocks->where('quantity', '>', 0)->values())
+                                    ->state(fn (Item $record) => $record->consumableStocks()->with('warehouse')->where('quantity', '>', 0)->get())
                                     ->columns(2)
                                     ->placeholder('Belum ada stok item di gudang.')
                                     ->schema([
@@ -161,17 +161,5 @@ class ItemsTable
                     ->visible(fn (Item $record): bool => ! $record->hasOperationalRecords()),
             ])
             ->toolbarActions([]);
-    }
-
-    private static function damagedStockSummary(Item $item): string
-    {
-        $damaged = (int) $item->consumableStocks()->where('condition', 'damaged')->sum('quantity');
-
-        return $damaged > 0 ? "{$damaged} rusak" : '—';
-    }
-
-    private static function damagedStockColor(Item $item): string
-    {
-        return $item->consumableStocks()->where('condition', 'damaged')->sum('quantity') > 0 ? 'danger' : 'gray';
     }
 }

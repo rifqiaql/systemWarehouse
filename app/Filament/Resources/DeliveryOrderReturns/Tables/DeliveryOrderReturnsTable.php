@@ -20,6 +20,7 @@ class DeliveryOrderReturnsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['deliveryOrderOut.project', 'destinationWarehouse', 'receiver']))
             ->columns([
                 TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('return_number')

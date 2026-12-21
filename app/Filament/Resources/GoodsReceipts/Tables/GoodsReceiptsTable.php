@@ -16,6 +16,7 @@ class GoodsReceiptsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['warehouse', 'receiver']))
             ->columns([
                 TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('receipt_number')
