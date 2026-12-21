@@ -23,7 +23,7 @@ use Illuminate\Support\HtmlString;
 class StockSummaryRelationManager extends RelationManager
 {
     protected static string $relationship = 'consumableStocks';
-    protected static ?string $title = 'Ringkasan Stok';
+    protected static ?string $title = 'Saldo Stok';
 
     public function table(Table $table): Table
     {

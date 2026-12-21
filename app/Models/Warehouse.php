@@ -19,6 +19,11 @@ class Warehouse extends Model
         return $this->hasMany(ConsumableStock::class);
     }
 
+    public function inventoryMovements(): HasMany
+    {
+        return $this->hasMany(InventoryMovement::class);
+    }
+
     public function outgoingDeliveryOrders(): HasMany
     {
         return $this->hasMany(DeliveryOrderOut::class, 'source_warehouse_id');

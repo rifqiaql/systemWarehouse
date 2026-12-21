@@ -70,6 +70,8 @@ class AdjustConsumableStock
                 'movement_type' => 'stock_adjustment',
                 'quantity_change' => $change,
                 'quantity_after' => $after,
+                'reference_type' => $adjustment::class,
+                'reference_id' => $adjustment->getKey(),
                 'user_id' => $userId,
                 'notes' => $reason,
             ]);

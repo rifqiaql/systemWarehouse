@@ -7,6 +7,7 @@ use App\Filament\Resources\Warehouses\Pages\EditWarehouse;
 use App\Filament\Resources\Warehouses\Pages\ListWarehouses;
 use App\Filament\Resources\Warehouses\Pages\ViewWarehouse;
 use App\Filament\Resources\Warehouses\RelationManagers\StockSummaryRelationManager;
+use App\Filament\Resources\Warehouses\RelationManagers\InventoryMovementsRelationManager;
 use App\Filament\Resources\Warehouses\Schemas\WarehouseForm;
 use App\Filament\Resources\Warehouses\Tables\WarehousesTable;
 use App\Models\Warehouse;
@@ -61,6 +62,7 @@ class WarehouseResource extends Resource
     {
         return [
             StockSummaryRelationManager::class,
+            InventoryMovementsRelationManager::class,
         ];
     }
 
