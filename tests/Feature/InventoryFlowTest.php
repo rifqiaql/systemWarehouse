@@ -206,8 +206,8 @@ class InventoryFlowTest extends TestCase
             'role' => 'admin',
         ]);
         $this->actingAs($user);
-        $source = Warehouse::query()->create(['code' => 'WH-T1', 'name' => 'Warehouse Test 1', 'type' => 'main']);
-        $destination = Warehouse::query()->create(['code' => 'WH-T2', 'name' => 'Warehouse Test 2', 'type' => 'main']);
+        $source = Warehouse::query()->create(['code' => 'WH-T1', 'name' => 'Warehouse Test 1', 'type' => 'building']);
+        $destination = Warehouse::query()->create(['code' => 'WH-T2', 'name' => 'Warehouse Test 2', 'type' => 'building']);
         $item = Item::query()->create([
             'item_code' => 'SP-TEST-001',
             'name' => 'Test Item',

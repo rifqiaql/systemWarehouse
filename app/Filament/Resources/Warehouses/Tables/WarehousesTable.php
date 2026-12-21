@@ -32,15 +32,15 @@ class WarehousesTable
                     ->label('Tipe')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
-                        'main' => 'success',
-                        'temporary' => 'warning',
-                        'site' => 'info',
+                        'building' => 'success',
+                        'container' => 'warning',
+                        'semi_building' => 'info',
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'main' => 'Gudang Utama',
-                        'temporary' => 'Transit / Lapangan',
-                        'site' => 'Virtual / Proyek',
+                        'building' => 'Bangunan',
+                        'container' => 'Kontainer',
+                        'semi_building' => 'Semi-Bangunan',
                         default => $state,
                     }),
                 TextColumn::make('available_tools_count')
@@ -67,9 +67,9 @@ class WarehousesTable
                 SelectFilter::make('type')
                     ->label('Tipe')
                     ->options([
-                        'main' => 'Gudang Utama',
-                        'temporary' => 'Transit / Lapangan',
-                        'site' => 'Virtual / Proyek',
+                        'building' => 'Bangunan',
+                        'container' => 'Kontainer',
+                        'semi_building' => 'Semi-Bangunan',
                     ]),
             ])
             ->recordUrl(fn ($record): string => WarehouseResource::getUrl('view', ['record' => $record]))

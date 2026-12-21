@@ -24,12 +24,7 @@ class WarehousePolicy
 
     public function update(User $user, Warehouse $warehouse): bool
     {
-        // Procurement can access temporary warehouse to manage stocks
-        if ($user->isProcurement()) {
-            return $warehouse->type === 'temporary';
-        }
-
-        return $user->isAdmin() || $user->isKetua();
+        return $user->isAdmin() || $user->isKetua() || $user->isProcurement();
     }
 
     public function delete(User $user, Warehouse $warehouse): bool

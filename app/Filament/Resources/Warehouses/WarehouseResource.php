@@ -42,9 +42,9 @@ class WarehouseResource extends Resource
                     TextEntry::make('code')->label('Kode Gudang'),
                     TextEntry::make('name')->label('Nama Gudang'),
                     TextEntry::make('type')->label('Tipe')->badge()->formatStateUsing(fn (?string $state) => match ($state) {
-                        'main' => 'Gudang Utama',
-                        'temporary' => 'Transit / Lapangan',
-                        'site' => 'Virtual / Proyek',
+                        'building' => 'Bangunan',
+                        'container' => 'Kontainer',
+                        'semi_building' => 'Semi-Bangunan',
                         default => $state ?? '-',
                     }),
                     TextEntry::make('address')->label('Alamat')->placeholder('-')->columnSpanFull(),

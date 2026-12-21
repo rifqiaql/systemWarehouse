@@ -64,7 +64,7 @@ class WarehouseTransferForm
                             ->required(),
                         Textarea::make('notes')
                             ->label('Catatan Mutasi')
-                            ->placeholder('Misal: Relokasi stok baru dibeli dari Temporary Warehouse ke Gudang Utama')
+                            ->placeholder('Misal: Relokasi stok dari Gudang GD 2 ke Gudang GD 1')
                             ->rows(2)
                             ->columnSpanFull(),
                     ]),

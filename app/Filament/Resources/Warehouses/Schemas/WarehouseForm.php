@@ -26,13 +26,13 @@ class WarehouseForm
                     ->maxLength(255),
                 Select::make('type')
                     ->label('Tipe Gudang')
-                    ->placeholder('Pilih fungsi gudang...')
+                    ->placeholder('Pilih tipe fisik gudang...')
                     ->options([
-                        'main' => 'Gudang Fisik Utama',
-                        'temporary' => 'Gudang Transit / Pembelian Lapangan',
-                        'site' => 'Virtual / Proyek',
+                        'building' => 'Bangunan',
+                        'container' => 'Kontainer',
+                        'semi_building' => 'Semi-Bangunan',
                     ])
-                    ->default('main')
+                    ->default('building')
                     ->required(),
                 Textarea::make('address')
                     ->label('Alamat')

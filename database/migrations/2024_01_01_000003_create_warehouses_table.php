@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->string('code')->unique();
             $table->string('name');
-            $table->string('type')->default('main'); // main, temporary, site
+            $table->string('type')->default('building'); // building, container, semi_building
             $table->text('address')->nullable();
             $table->timestamps();
         });

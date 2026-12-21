@@ -93,7 +93,7 @@ class ImportStockOpname extends Command
                     $code = "GD-{$number}";
                     $warehouse = Warehouse::query()->firstOrCreate(
                         ['code' => $code],
-                        ['name' => "Gudang GD {$number}", 'type' => 'main'],
+                        ['name' => "Gudang GD {$number}", 'type' => 'building'],
                     );
                     $warehouses["GD {$number}"] = $warehouse;
                 }
