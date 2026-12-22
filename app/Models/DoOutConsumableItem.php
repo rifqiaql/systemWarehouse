@@ -12,6 +12,7 @@ class DoOutConsumableItem extends Model
     protected $fillable = [
         'do_out_id',
         'item_id',
+        'warehouse_id',
         'storage_location',
         'qty_dispatched',
         'qty_returned',
@@ -37,5 +38,10 @@ class DoOutConsumableItem extends Model
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 }

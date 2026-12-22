@@ -36,15 +36,22 @@ class DispatchDeliveryOrderOut
 
             $lines = $record->consumableItems()->orderBy('item_id')->orderBy('storage_location')->get();
             foreach ($lines as $line) {
+                $warehouseId = (int) ($line->warehouse_id ?? $record->source_warehouse_id ?? 0);
+                if ($warehouseId < 1) {
+                    throw ValidationException::withMessages([
+                        'consumableItems' => 'Setiap barang wajib memiliki gudang sumber.',
+                    ]);
+                }
+
                 if ($line->qty_dispatched < 1) {
                     throw ValidationException::withMessages([
-                    'consumableItems' => 'Jumlah barang yang dikirim harus lebih besar dari nol.',
+                        'consumableItems' => 'Jumlah barang yang dikirim harus lebih besar dari nol.',
                     ]);
                 }
 
                 app(ChangeInventoryStock::class)->change(
                     (int) $line->item_id,
-                    (int) $record->source_warehouse_id,
+                    $warehouseId,
                     -((int) $line->qty_dispatched),
                     'delivery_order_out',
                     (string) ($line->storage_location ?? ''),
@@ -53,6 +60,10 @@ class DispatchDeliveryOrderOut
                     auth()->id(),
                     "Pengeluaran {$record->do_number}",
                 );
+            }
+
+            if ($record->source_warehouse_id === null && $lines->isNotEmpty()) {
+                $record->update(['source_warehouse_id' => $lines->first()->warehouse_id]);
             }
         });
     }

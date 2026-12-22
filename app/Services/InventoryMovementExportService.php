@@ -145,6 +145,7 @@ class InventoryMovementExportService
         return match ($type) {
             'goods_receipt' => 'Barang masuk',
             'delivery_order_out' => 'DO Out',
+            'delivery_order_cancelled' => 'Pembatalan DO',
             'delivery_order_return' => 'DO Return',
             'warehouse_transfer_out' => 'Mutasi keluar',
             'warehouse_transfer_in' => 'Mutasi masuk',

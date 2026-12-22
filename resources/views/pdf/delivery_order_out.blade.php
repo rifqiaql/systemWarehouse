@@ -120,8 +120,8 @@
 
     <table class="meta-table">
         <tr>
-            <td class="meta-label">Gudang Asal</td>
-            <td>: {{ $do->sourceWarehouse?->name }} ({{ $do->sourceWarehouse?->code }})</td>
+            <td class="meta-label">Gudang Sumber</td>
+            <td>: {{ $do->consumableItems->map(fn ($line) => $line->warehouse?->name)->filter()->unique()->implode(', ') ?: $do->sourceWarehouse?->name ?? '-' }}</td>
             <td class="meta-label">Tanggal Kirim</td>
             <td>: {{ \Carbon\Carbon::parse($do->do_date)->translatedFormat('d F Y') }}</td>
         </tr>
@@ -141,7 +141,7 @@
             <td class="meta-label">Dispatcher</td>
             <td>: {{ $do->dispatcher?->name ?? '-' }}</td>
             <td class="meta-label">Status DO</td>
-            <td>: {{ strtoupper($do->status) }}</td>
+            <td>: {{ $do->status === 'cancelled' ? 'DIBATALKAN' : strtoupper($do->status) }}</td>
         </tr>
     </table>
 
@@ -152,10 +152,11 @@
                 <tr>
                     <th style="width: 5%; text-align: center;">No</th>
                     <th style="width: 15%;">Kode Item</th>
-                    <th style="width: 35%;">Nama Barang</th>
-                    <th style="width: 15%;">Sublokasi Asal</th>
-                    <th style="width: 15%; text-align: center;">Qty Kirim</th>
-                    <th style="width: 15%;">Satuan</th>
+                    <th style="width: 27%;">Nama Barang</th>
+                    <th style="width: 20%;">Gudang Sumber</th>
+                    <th style="width: 13%;">Sublokasi Asal</th>
+                    <th style="width: 12%; text-align: center;">Qty Kirim</th>
+                    <th style="width: 8%;">Satuan</th>
                 </tr>
             </thead>
             <tbody>
@@ -164,6 +165,7 @@
                         <td style="text-align: center;">{{ $idx + 1 }}</td>
                         <td>{{ $c->item?->item_code }}</td>
                         <td>{{ $c->item?->name }}</td>
+                        <td>{{ $c->warehouse?->name ?? $do->sourceWarehouse?->name ?? '-' }}</td>
                         <td>{{ $c->storage_location ?: 'Umum' }}</td>
                         <td style="text-align: center; font-weight: bold;">{{ $c->qty_dispatched }}</td>
                         <td>{{ $c->item?->unit }}</td>

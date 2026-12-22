@@ -4,9 +4,10 @@ namespace App\Filament\Resources\DeliveryOrderOuts\Pages;
 
 use App\Filament\Resources\DeliveryOrderOuts\DeliveryOrderOutResource;
 use App\Models\DeliveryOrderOut;
-use Filament\Actions\CreateAction;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 
 class ListDeliveryOrderOuts extends ListRecords
@@ -16,7 +17,10 @@ class ListDeliveryOrderOuts extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Buat Surat Jalan Keluar'),
+            Action::make('create')
+                ->label('Buat Surat Jalan Keluar')
+                ->icon(Heroicon::OutlinedPlus)
+                ->url(fn (): string => DeliveryOrderOutResource::getUrl('create')),
         ];
     }
 
@@ -31,6 +35,10 @@ class ListDeliveryOrderOuts extends ListRecords
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['fully_returned', 'closed']))
                 ->badge(fn () => DeliveryOrderOut::whereIn('status', ['fully_returned', 'closed'])->count())
                 ->badgeColor('success'),
+            'cancelled' => Tab::make('Dibatalkan')
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'cancelled'))
+                ->badge(fn () => DeliveryOrderOut::where('status', 'cancelled')->count())
+                ->badgeColor('danger'),
             'all' => Tab::make('Semua Dokumen')
                 ->badge(fn () => DeliveryOrderOut::count()),
         ];

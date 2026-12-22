@@ -103,7 +103,7 @@ class DeliveryOrderReturnForm
                                                 $search,
                                             ))
                                             ->getOptionLabelUsing(function ($value) {
-                                                $outItem = DoOutConsumableItem::with('item')->find($value);
+                                                $outItem = DoOutConsumableItem::with(['item', 'warehouse'])->find($value);
                                                 if (! $outItem?->item) {
                                                     return (string) $value;
                                                 }
@@ -111,7 +111,7 @@ class DeliveryOrderReturnForm
                                                 $location = $outItem->storage_location ?: 'Umum';
                                                 $remaining = $outItem->qty_dispatched - $outItem->qty_returned;
 
-                                                return "{$outItem->item->item_code} — {$outItem->item->name} (Asal: {$location}; Sisa: {$remaining} {$outItem->item->unit})";
+                                                return "{$outItem->item->item_code} — {$outItem->item->name} (Gudang asal: " . ($outItem->warehouse?->name ?? 'DO lama') . "; {$location}; Sisa: {$remaining} {$outItem->item->unit})";
                                             })
                                             ->searchable()
                                             ->searchPrompt('Cari kode SP atau nama barang dari DO Out ini...')
@@ -152,7 +152,7 @@ class DeliveryOrderReturnForm
         }
 
         $query = DoOutConsumableItem::query()
-            ->with('item')
+            ->with(['item', 'warehouse'])
             ->where('do_out_id', $doOutId)
             ->whereColumn('qty_returned', '<', 'qty_dispatched');
 
@@ -174,7 +174,7 @@ class DeliveryOrderReturnForm
                 $remaining = $outItem->qty_dispatched - $outItem->qty_returned;
                 $location = $outItem->storage_location ?: 'Umum';
 
-                return [$outItem->id => "{$code} — {$name} (Asal: {$location}; Terkirim: {$outItem->qty_dispatched}, Sisa: {$remaining} {$unit})"];
+                return [$outItem->id => "{$code} — {$name} (Gudang: " . ($outItem->warehouse?->name ?? 'DO lama') . "; {$location}; Terkirim: {$outItem->qty_dispatched}, Sisa: {$remaining} {$unit})"];
             })
             ->all();
     }

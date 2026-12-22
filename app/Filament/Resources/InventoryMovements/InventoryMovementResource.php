@@ -41,6 +41,7 @@ class InventoryMovementResource extends Resource
                 TextColumn::make('movement_type')->label('Aktivitas')->badge()->formatStateUsing(fn (string $state): string => match ($state) {
                     'goods_receipt' => 'Barang masuk',
                     'delivery_order_out' => 'DO keluar',
+                    'delivery_order_cancelled' => 'Pembatalan DO',
                     'delivery_order_return' => 'DO return',
                     'warehouse_transfer_out' => 'Mutasi keluar',
                     'warehouse_transfer_in' => 'Mutasi masuk',
@@ -73,6 +74,7 @@ class InventoryMovementResource extends Resource
                 SelectFilter::make('movement_type')->label('Aktivitas')->options([
                     'goods_receipt' => 'Barang masuk',
                     'delivery_order_out' => 'DO Out',
+                    'delivery_order_cancelled' => 'Pembatalan DO',
                     'delivery_order_return' => 'DO Return',
                     'warehouse_transfer_out' => 'Mutasi keluar',
                     'warehouse_transfer_in' => 'Mutasi masuk',

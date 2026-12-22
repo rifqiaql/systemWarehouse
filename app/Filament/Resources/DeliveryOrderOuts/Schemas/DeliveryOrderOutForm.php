@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\DeliveryOrderOuts\Schemas;
 
 use App\Models\ConsumableStock;
+use App\Models\Item;
 use App\Models\Project;
+use App\Models\Warehouse;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -21,7 +23,7 @@ class DeliveryOrderOutForm
         return $schema
             ->components([
                 Section::make('Informasi Surat Jalan')
-                    ->description('Pilih satu gudang asal untuk setiap DO. Jika pengiriman berasal dari gudang lain, buat DO terpisah agar stok dan retur tetap terlacak dengan benar.')
+                    ->description('Satu DO dapat mengambil barang dari beberapa gudang. Pilih barang terlebih dahulu; gudang yang memiliki stok baik akan ditampilkan pada setiap baris.')
                     ->columns(3)
                     ->columnSpanFull()
                     ->components([
@@ -31,15 +33,6 @@ class DeliveryOrderOutForm
                             ->required()
                             ->unique(ignoreRecord: true)
                             ->maxLength(255),
-                        Select::make('source_warehouse_id')
-                            ->label('Gudang Asal (Pengirim)')
-                            ->relationship('sourceWarehouse', 'name')
-                            ->searchable()
-                            ->preload()
-                            ->required()
-                            ->live()
-                            ->afterStateUpdated(fn (Set $set) => $set('consumableItems', []))
-                            ->disabled(fn ($record) => $record !== null),
                         Select::make('project_id')
                             ->label('Proyek Tujuan')
                             ->relationship('project', 'name')
@@ -78,100 +71,105 @@ class DeliveryOrderOutForm
                     ]),
 
                 Section::make('Daftar Barang yang Dikirim')
-                            ->columnSpanFull()
-                            ->description('Semua kategori memakai kuantitas stok. Isi sublokasi asal jika barang berada di BOX/RAK tertentu.')
+                    ->columnSpanFull()
+                    ->description('Cari barang untuk melihat gudang yang memiliki stok baik. Jika barang tersedia di beberapa gudang, pilih gudang sumber untuk baris tersebut. Isi sublokasi bila stok disimpan di BOX/RAK tertentu.')
+                    ->components([
+                        Repeater::make('consumableItems')
+                            ->relationship('consumableItems')
+                            ->label('Barang')
+                            ->addActionLabel('Tambah Barang')
+                            ->itemLabel(function (array $state): ?string {
+                                $item = Item::query()->find($state['item_id'] ?? null);
+                                $warehouse = Warehouse::query()->find($state['warehouse_id'] ?? null);
+
+                                return $item
+                                    ? $item->item_code . ' — ' . $item->name . ($warehouse ? ' · ' . $warehouse->code : '') . ' · Qty ' . ($state['qty_dispatched'] ?? 1)
+                                    : 'Barang baru';
+                            })
+                            ->collapsible()
+                            ->columns(3)
+                            // Keep this enabled while CreateRecord saves the new parent:
+                            // at relationship-save time the parent record already exists.
+                            ->disabled(fn (string $operation): bool => $operation === 'edit')
                             ->components([
-                                Repeater::make('consumableItems')
-                                    ->relationship('consumableItems')
-                                    ->label('Barang')
-                                    ->addActionLabel('Tambah Barang')
-                                    ->itemLabel(fn (array $state): ?string => filled($state['item_id'] ?? null)
-                                        ? (\App\Models\Item::find($state['item_id'])?->name ?? 'Barang terpilih') . ' — Qty ' . ($state['qty_dispatched'] ?? 1)
-                                        : 'Barang baru')
-                                    ->collapsible()
-                                    ->columns(3)
-                                    ->components([
-                                        Select::make('item_id')
-                                            ->label('Barang (kode SP)')
-                                            ->placeholder(fn ($get) => ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id'))
-                                                ? 'Ketik kode SP atau nama barang...'
-                                                : 'Pilih Gudang Asal Terlebih Dahulu')
-                                            ->disabled(fn ($get) => ! ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id')))
-                                            ->options(fn (Get $get): array => self::availableItems(
-                                                (int) ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id') ?? 0),
-                                            ))
-                                            ->getSearchResultsUsing(fn (string $search, Get $get): array => self::availableItems(
-                                                (int) ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id') ?? 0),
-                                                $search,
-                                            ))
-                                            ->getOptionLabelUsing(function ($value) {
-                                                $item = \App\Models\Item::find($value);
-                                                return $item ? "{$item->item_code} - {$item->name} ({$item->unit})" : (string) $value;
-                                            })
-                                            ->searchable()
-                                            ->searchPrompt('Cari kode SP atau nama barang di gudang terpilih...')
-                                            ->required()
-                                            ->live()
-                                            ->columnSpanFull(),
+                                Select::make('item_id')
+                                    ->label('Barang (kode SP)')
+                                    ->placeholder('Ketik kode SP atau nama barang...')
+                                    ->options(fn (): array => self::availableItems())
+                                    ->getSearchResultsUsing(fn (string $search): array => self::availableItems($search))
+                                    ->getOptionLabelUsing(fn ($value): ?string => self::itemOptionLabel((int) $value))
+                                    ->searchable()
+                                    ->searchPrompt('Cari kode SP atau nama barang di semua gudang...')
+                                    ->required()
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                                        $set('warehouse_id', null);
+                                        $set('storage_location', '');
+                                        $set('qty_dispatched', 1);
+                                        $warehouses = self::availableWarehouses((int) $state);
+                                        if (count($warehouses) === 1) {
+                                            $set('warehouse_id', (int) array_key_first($warehouses));
+                                        }
+                                    })
+                                    ->columnSpanFull(),
 
-                                        TextInput::make('storage_location')
-                                            ->label('Sublokasi Asal')
-                                            ->placeholder('Contoh: BOX 1 atau RAK 3')
-                                            ->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state)))
-                                            ->helperText('Isi persis sesuai sublokasi stok; kosongkan untuk lokasi umum.')
-                                            ->maxLength(255)
-                                            ->columnSpan(1),
+                                Select::make('warehouse_id')
+                                    ->label('Gudang Sumber')
+                                    ->placeholder(fn (Get $get): string => $get('item_id') ? 'Pilih gudang yang stoknya tersedia...' : 'Pilih barang terlebih dahulu')
+                                    ->options(fn (Get $get): array => self::availableWarehouses((int) $get('item_id')))
+                                    ->searchable()
+                                    ->required()
+                                    ->disabled(fn (Get $get): bool => ! $get('item_id'))
+                                    ->live()
+                                    ->afterStateUpdated(function (Set $set): void {
+                                        $set('storage_location', '');
+                                        $set('qty_dispatched', 1);
+                                    }),
 
-                                        TextInput::make('qty_dispatched')
-                                            ->label('Qty Kirim')
-                                            ->numeric()
-                                            ->default(1)
-                                            ->minValue(1)
-                                            ->maxValue(function ($get) {
-                                                $warehouseId = $get('source_warehouse_id', true) ?? $get('../../source_warehouse_id');
-                                                $itemId = $get('item_id');
-                                                if (! $warehouseId || ! $itemId) {
-                                                    return null;
-                                                }
-                                                $location = trim((string) $get('storage_location'));
-                                                $stock = ConsumableStock::where('warehouse_id', $warehouseId)->where('item_id', $itemId)->where('storage_location', $location)->where('condition', 'good')->first();
+                                TextInput::make('storage_location')
+                                    ->label('Sublokasi Asal')
+                                    ->placeholder('Umum, BOX 1, RAK 3...')
+                                    ->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state)))
+                                    ->helperText('Isi persis sesuai sublokasi stok; kosongkan untuk lokasi umum.')
+                                    ->maxLength(255),
 
-                                                return $stock?->quantity ?? 1;
-                                            })
-                                            ->helperText(function ($get) {
-                                                $warehouseId = $get('source_warehouse_id', true) ?? $get('../../source_warehouse_id');
-                                                $itemId = $get('item_id');
-                                                if (! $warehouseId || ! $itemId) {
-                                                    return null;
-                                                }
-                                                $location = trim((string) $get('storage_location'));
-                                                $stock = ConsumableStock::where('warehouse_id', $warehouseId)->where('item_id', $itemId)->where('storage_location', $location)->where('condition', 'good')->first();
+                                TextInput::make('qty_dispatched')
+                                    ->label('Qty Kirim')
+                                    ->numeric()
+                                    ->integer()
+                                    ->default(1)
+                                    ->minValue(1)
+                                    ->maxValue(fn (Get $get): ?int => self::stockAtLocation(
+                                        (int) $get('item_id'),
+                                        (int) $get('warehouse_id'),
+                                        trim((string) $get('storage_location')),
+                                    ))
+                                    ->helperText(function (Get $get): ?string {
+                                        $maximum = self::stockAtLocation(
+                                            (int) $get('item_id'),
+                                            (int) $get('warehouse_id'),
+                                            trim((string) $get('storage_location')),
+                                        );
 
-                                                return $stock ? "Maksimum: {$stock->quantity}" : null;
-                                            })
-                                            ->required()
-                                            ->columnSpan(1),
-                                    ])
-                                    ->defaultItems(0),
-                            ]),
+                                        return $maximum === null ? null : "Maksimum di gudang/sublokasi ini: {$maximum}";
+                                    })
+                                    ->required(),
+                            ])
+                            ->defaultItems(0),
+                    ]),
             ]);
     }
 
     /** @return array<int, string> */
-    private static function availableItems(int $warehouseId, ?string $search = null): array
+    private static function availableItems(?string $search = null): array
     {
-        if ($warehouseId < 1) {
-            return [];
-        }
-
         $query = ConsumableStock::query()
             ->join('items', 'items.id', '=', 'consumable_stocks.item_id')
-            ->select('consumable_stocks.item_id')
-            ->selectRaw('SUM(consumable_stocks.quantity) as total_quantity')
-            ->where('consumable_stocks.warehouse_id', $warehouseId)
             ->where('consumable_stocks.quantity', '>', 0)
             ->where('consumable_stocks.condition', 'good')
-            ->groupBy('consumable_stocks.item_id', 'items.item_code', 'items.name', 'items.unit')
+            ->select('items.id', 'items.item_code', 'items.name', 'items.unit')
+            ->selectRaw('SUM(consumable_stocks.quantity) as total_quantity')
+            ->groupBy('items.id', 'items.item_code', 'items.name', 'items.unit')
             ->orderBy('items.item_code');
 
         if (filled($search)) {
@@ -181,11 +179,93 @@ class DeliveryOrderOutForm
                 ->orWhereRaw('LOWER(items.name) LIKE ?', [$term]));
         }
 
-        return $query
-            ->limit(50)
-            ->with('item')
+        $items = $query->limit(50)->get();
+        $itemIds = $items->pluck('id')->all();
+        $warehouseLabels = self::warehouseLabelsByItem($itemIds);
+
+        return $items->mapWithKeys(fn ($item): array => [
+            $item->id => self::formatItemLabel(
+                $item->item_code,
+                $item->name,
+                $item->unit,
+                (int) $item->total_quantity,
+                $warehouseLabels[$item->id] ?? [],
+            ),
+        ])->all();
+    }
+
+    private static function itemOptionLabel(int $itemId): ?string
+    {
+        $item = Item::query()->find($itemId);
+        if (! $item) {
+            return null;
+        }
+
+        $quantity = (int) ConsumableStock::query()
+            ->where('item_id', $itemId)
+            ->where('condition', 'good')
+            ->where('quantity', '>', 0)
+            ->sum('quantity');
+
+        return self::formatItemLabel($item->item_code, $item->name, $item->unit, $quantity, self::warehouseLabelsByItem([$itemId])[$itemId] ?? []);
+    }
+
+    /** @param array<int, string> $warehouses */
+    private static function formatItemLabel(string $code, string $name, string $unit, int $quantity, array $warehouses): string
+    {
+        $breakdown = implode(', ', $warehouses);
+
+        return "{$code} — {$name} (Total {$quantity} {$unit}" . ($breakdown !== '' ? "; {$breakdown}" : '') . ')';
+    }
+
+    /** @return array<int, string> */
+    private static function availableWarehouses(int $itemId): array
+    {
+        if ($itemId < 1) {
+            return [];
+        }
+
+        return self::warehouseLabelsByItem([$itemId])[$itemId] ?? [];
+    }
+
+    /** @param array<int, int> $itemIds
+     *  @return array<int, array<int, string>>
+     */
+    private static function warehouseLabelsByItem(array $itemIds): array
+    {
+        if ($itemIds === []) {
+            return [];
+        }
+
+        return ConsumableStock::query()
+            ->join('warehouses', 'warehouses.id', '=', 'consumable_stocks.warehouse_id')
+            ->whereIn('consumable_stocks.item_id', $itemIds)
+            ->where('consumable_stocks.condition', 'good')
+            ->where('consumable_stocks.quantity', '>', 0)
+            ->select('consumable_stocks.item_id', 'warehouses.id', 'warehouses.code', 'warehouses.name')
+            ->selectRaw('SUM(consumable_stocks.quantity) as total_quantity')
+            ->groupBy('consumable_stocks.item_id', 'warehouses.id', 'warehouses.code', 'warehouses.name')
+            ->orderBy('consumable_stocks.item_id')
+            ->orderBy('warehouses.code')
             ->get()
-            ->mapWithKeys(fn ($stock): array => [$stock->item_id => "{$stock->item?->item_code} — {$stock->item?->name} (Stok baik: {$stock->total_quantity} {$stock->item?->unit})"])
+            ->groupBy('item_id')
+            ->map(fn ($rows): array => $rows->mapWithKeys(fn ($warehouse): array => [
+                $warehouse->id => "{$warehouse->code} ({$warehouse->total_quantity})",
+            ])->all())
             ->all();
+    }
+
+    private static function stockAtLocation(int $itemId, int $warehouseId, string $location): ?int
+    {
+        if ($itemId < 1 || $warehouseId < 1) {
+            return null;
+        }
+
+        return ConsumableStock::query()
+            ->where('warehouse_id', $warehouseId)
+            ->where('item_id', $itemId)
+            ->where('storage_location', $location)
+            ->where('condition', 'good')
+            ->value('quantity');
     }
 }
