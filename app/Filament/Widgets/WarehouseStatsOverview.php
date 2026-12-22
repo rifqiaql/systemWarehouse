@@ -64,7 +64,7 @@ class WarehouseStatsOverview extends StatsOverviewWidget
 
         if (Gate::allows('viewAny', DeliveryOrderOut::class)) {
             $activeDeliveriesQuery = DeliveryOrderOut::query()
-                ->whereIn('status', ['dispatched', 'partially_returned'])
+                ->whereIn('status', ['in_transit', 'arrived', 'dispatched', 'partially_returned'])
                 ->whereHas('consumableItems', fn ($lineQuery) => $lineQuery
                     ->whereColumn('qty_returned', '<', 'qty_dispatched')
                     ->whereHas('item', fn ($itemQuery) => $itemQuery->whereIn('type', ['tools', 'machinery'])));

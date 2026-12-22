@@ -4,6 +4,7 @@ namespace App\Filament\Resources\DeliveryOrderOuts\Tables;
 
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -54,11 +55,19 @@ class DeliveryOrderOutsTable
                     ->label('Tgl Kirim')
                     ->date('d M Y')
                     ->sortable(),
+                TextColumn::make('tanggal_tiba_di_site')
+                    ->label('Tgl Tiba di Site')
+                    ->date('d M Y')
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(),
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
-                        'dispatched' => 'warning',
+                        'in_transit' => 'warning',
+                        'arrived' => 'success',
+                        'dispatched' => 'warning', // legacy records retain their original status
                         'partially_returned' => 'info',
                         'fully_returned' => 'success',
                         'cancelled' => 'danger',
@@ -66,7 +75,9 @@ class DeliveryOrderOutsTable
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'dispatched' => 'Terkirim (Di Site)',
+                        'in_transit' => 'Dalam Perjalanan',
+                        'arrived' => 'Tiba di Site',
+                        'dispatched' => 'Terkirim (Data Lama)',
                         'partially_returned' => 'Kembali Sebagian',
                         'fully_returned' => 'Kembali Lengkap',
                         'cancelled' => 'Dibatalkan',
@@ -85,7 +96,9 @@ class DeliveryOrderOutsTable
             ->filters([
                 SelectFilter::make('status')
                     ->options([
-                        'dispatched' => 'Terkirim (Di Site)',
+                        'in_transit' => 'Dalam Perjalanan',
+                        'arrived' => 'Tiba di Site',
+                        'dispatched' => 'Terkirim (Data Lama)',
                         'partially_returned' => 'Kembali Sebagian',
                         'fully_returned' => 'Kembali Lengkap',
                         'cancelled' => 'Dibatalkan',
@@ -135,7 +148,9 @@ class DeliveryOrderOutsTable
                                     ->label('Status')
                                     ->badge()
                                     ->formatStateUsing(fn (?string $state): string => match ($state) {
-                                        'dispatched' => 'Terkirim (Di Site)',
+                                        'in_transit' => 'Dalam Perjalanan',
+                                        'arrived' => 'Tiba di Site',
+                                        'dispatched' => 'Terkirim (Data Lama)',
                                         'partially_returned' => 'Kembali Sebagian',
                                         'fully_returned' => 'Kembali Lengkap',
                                         'closed' => 'Selesai (Pemakaian Dicatat)',
@@ -147,6 +162,8 @@ class DeliveryOrderOutsTable
                                 TextEntry::make('project.name')->label('Proyek Tujuan'),
                                 TextEntry::make('delivery_location')->label('Lokasi Pengiriman')->placeholder('-')->columnSpanFull(),
                                 TextEntry::make('do_date')->label('Tanggal Pengiriman')->date('d M Y'),
+                                TextEntry::make('tanggal_tiba_di_site')->label('Tanggal Tiba di Site')->date('d M Y')->placeholder('-'),
+                                TextEntry::make('site_arrival_notes')->label('Catatan Kedatangan')->placeholder('-')->columnSpanFull(),
                                 TextEntry::make('recipient_name')->label('Penerima'),
                                 TextEntry::make('dispatcher.name')->label('Petugas Pengirim'),
                                 TextEntry::make('closed_at')
@@ -161,12 +178,46 @@ class DeliveryOrderOutsTable
                                 TextEntry::make('notes')->label('Catatan')->placeholder('-')->columnSpanFull(),
                             ]),
                     ]),
+                Action::make('confirm_arrival')
+                    ->label('Konfirmasi Tiba di Site')
+                    ->icon(Heroicon::OutlinedMapPin)
+                    ->color('success')
+                    ->modalHeading('Konfirmasi Kedatangan di Site')
+                    ->modalDescription('Simpan tanggal aktual barang tiba di site. Konfirmasi ini hanya dapat dilakukan satu kali.')
+                    ->modalSubmitActionLabel('Konfirmasi Tiba')
+                    ->schema([
+                        DatePicker::make('tanggal_tiba_di_site')
+                            ->label('Tanggal Tiba di Site')
+                            ->default(today())
+                            ->maxDate(today())
+                            ->required(),
+                        Textarea::make('site_arrival_notes')
+                            ->label('Catatan')
+                            ->placeholder('Catatan opsional tentang penerimaan barang di site.')
+                            ->rows(3)
+                            ->maxLength(2000),
+                    ])
+                    ->action(function (DeliveryOrderOut $record, array $data): void {
+                        app(\App\Services\ConfirmDeliveryOrderOutArrival::class)->handle(
+                            $record,
+                            (string) $data['tanggal_tiba_di_site'],
+                            $data['site_arrival_notes'] ?? null,
+                        );
+
+                        \Filament\Notifications\Notification::make()
+                            ->title('Kedatangan DO dikonfirmasi')
+                            ->success()
+                            ->send();
+                    })
+                    ->visible(fn (DeliveryOrderOut $record): bool => $record->status === 'in_transit'
+                        && $record->tanggal_tiba_di_site === null
+                        && auth()->user()?->can('confirmArrival', $record)),
                 Action::make('create_return')
                     ->label('Proses Return')
                     ->icon(Heroicon::OutlinedArrowUturnLeft)
                     ->color('warning')
                     ->url(fn ($record) => \App\Filament\Resources\DeliveryOrderReturns\DeliveryOrderReturnResource::getUrl('create') . '?do_out_id=' . $record->id)
-                    ->visible(fn ($record) => in_array($record->status, ['dispatched', 'partially_returned'])),
+                    ->visible(fn ($record) => in_array($record->status, ['arrived', 'dispatched', 'partially_returned'])),
                 Action::make('cancel_do')
                     ->label('Batalkan DO')
                     ->icon(Heroicon::OutlinedXCircle)
@@ -194,7 +245,7 @@ class DeliveryOrderOutsTable
                             ->success()
                             ->send();
                     })
-                    ->visible(fn ($record): bool => $record->status === 'dispatched'
+                    ->visible(fn ($record): bool => in_array($record->status, ['in_transit', 'dispatched'], true)
                         && auth()->user()?->can('cancel', $record)
                         && ! $record->returns()->exists()),
                 Action::make('close_do')
@@ -237,7 +288,7 @@ class DeliveryOrderOutsTable
                             $data['closure_notes'] ?? null,
                         );
                     })
-                    ->visible(fn ($record): bool => in_array($record->status, ['dispatched', 'partially_returned'], true)
+                    ->visible(fn ($record): bool => in_array($record->status, ['arrived', 'dispatched', 'partially_returned'], true)
                         && $record->consumableItems()->whereColumn('qty_returned', '<', 'qty_dispatched')->exists()),
                 Action::make('print_pdf')
                     ->label('Cetak PDF')

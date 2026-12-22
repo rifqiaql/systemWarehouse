@@ -184,7 +184,7 @@ class DeliveryOrderReturnForm
     {
         $query = DeliveryOrderOut::query()
             ->with('project')
-            ->whereIn('status', ['dispatched', 'partially_returned'])
+            ->whereIn('status', ['arrived', 'dispatched', 'partially_returned'])
             ->whereHas('consumableItems', fn ($itemQuery) => $itemQuery->whereColumn('qty_returned', '<', 'qty_dispatched'))
             ->orderByDesc('do_date')
             ->orderByDesc('id');

@@ -24,9 +24,9 @@ class CancelDeliveryOrderOut
                 ->lockForUpdate()
                 ->findOrFail($deliveryOrderOut->getKey());
 
-            if ($record->status !== 'dispatched') {
+            if (! in_array($record->status, ['in_transit', 'dispatched'], true)) {
                 throw ValidationException::withMessages([
-                    'status' => 'Hanya DO berstatus terkirim yang bisa dibatalkan. DO yang sudah dikembalikan atau diselesaikan tidak dapat dibatalkan.',
+                    'status' => 'Hanya DO dalam perjalanan (atau DO terkirim dari data lama) yang bisa dibatalkan. DO yang sudah tiba, dikembalikan, atau diselesaikan tidak dapat dibatalkan.',
                 ]);
             }
 

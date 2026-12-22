@@ -19,6 +19,8 @@ class DeliveryOrderOut extends Model
         'dispatcher_user_id',
         'recipient_name',
         'do_date',
+        'tanggal_tiba_di_site',
+        'site_arrival_notes',
         'status',
         'notes',
         'closed_at',
@@ -30,6 +32,7 @@ class DeliveryOrderOut extends Model
     {
         return [
             'do_date' => 'date',
+            'tanggal_tiba_di_site' => 'date',
             'project_sequence' => 'integer',
             'closed_at' => 'datetime',
         ];

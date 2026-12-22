@@ -32,6 +32,11 @@ class DeliveryOrderOutPolicy
         return $user->isAdmin();
     }
 
+    public function confirmArrival(User $user, DeliveryOrderOut $deliveryOrderOut): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function cancel(User $user, DeliveryOrderOut $deliveryOrderOut): bool
     {
         return $user->isAdmin();

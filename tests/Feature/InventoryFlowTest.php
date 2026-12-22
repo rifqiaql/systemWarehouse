@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\AdjustConsumableStock;
 use App\Services\CloseDeliveryOrderOut;
+use App\Services\ConfirmDeliveryOrderOutArrival;
 use App\Services\DispatchDeliveryOrderOut;
 use App\Services\ProcessDeliveryOrderReturn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,6 +34,14 @@ class InventoryFlowTest extends TestCase
         [$user, $source, $destination, $item, $out, $line] = $this->makeDeliveryOrder(quantity: 6);
 
         app(DispatchDeliveryOrderOut::class)->handle($out);
+
+        $this->assertSame('in_transit', $out->fresh()->status);
+        app(ConfirmDeliveryOrderOutArrival::class)->handle(
+            $out,
+            now()->toDateString(),
+            'Barang tiba untuk pengujian return.',
+        );
+        $this->assertSame('arrived', $out->fresh()->status);
 
         $this->assertStock($item, $source, '', 'good', 4);
         $this->assertSame(1, InventoryMovement::query()->where('movement_type', 'delivery_order_out')->count());

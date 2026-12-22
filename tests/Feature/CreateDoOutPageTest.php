@@ -6,12 +6,16 @@ use App\Filament\Resources\DeliveryOrderOuts\Pages\CreateDeliveryOrderOut;
 use App\Models\Client;
 use App\Models\ConsumableStock;
 use App\Models\DeliveryOrderOut;
+use App\Models\DeliveryOrderReturn;
 use App\Models\DoOutConsumableItem;
+use App\Models\DoReturnConsumableItem;
 use App\Models\Item;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\DispatchDeliveryOrderOut;
+use App\Services\ConfirmDeliveryOrderOutArrival;
+use App\Services\ProcessDeliveryOrderReturn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -118,6 +122,7 @@ class CreateDoOutPageTest extends TestCase
         $this->assertDatabaseHas('delivery_orders_out', [
             'do_number' => 'DO-OUT-FORM-001',
             'project_id' => $project->id,
+            'status' => 'in_transit',
         ]);
         $this->assertDatabaseHas('consumable_stocks', [
             'item_id' => $item->id,
@@ -129,6 +134,63 @@ class CreateDoOutPageTest extends TestCase
             'warehouse_id' => $secondWarehouse->id,
             'quantity' => 2,
         ]);
+
+        $doOut = DeliveryOrderOut::query()->where('do_number', 'DO-OUT-FORM-001')->firstOrFail();
+        $arrivalDate = today()->toDateString();
+        app(ConfirmDeliveryOrderOutArrival::class)->handle($doOut, $arrivalDate, 'Diterima oleh PIC site.');
+
+        $doOut->refresh();
+        $this->assertSame('arrived', $doOut->status);
+        $this->assertSame($arrivalDate, $doOut->tanggal_tiba_di_site?->toDateString());
+        $this->assertSame('Diterima oleh PIC site.', $doOut->site_arrival_notes);
+
+        $outLine = $doOut->consumableItems()->where('warehouse_id', $warehouse->id)->firstOrFail();
+        $deliveryReturn = DeliveryOrderReturn::create([
+            'return_number' => 'DO-RET-FORM-001',
+            'do_out_id' => $doOut->id,
+            'destination_warehouse_id' => $warehouse->id,
+            'receiver_user_id' => $user->id,
+            'sender_name' => 'PIC Test',
+            'return_date' => today()->toDateString(),
+        ]);
+        DoReturnConsumableItem::create([
+            'do_return_id' => $deliveryReturn->id,
+            'do_out_consumable_item_id' => $outLine->id,
+            'storage_location' => '',
+            'return_condition' => 'good',
+            'qty_returned' => 1,
+        ]);
+        app(ProcessDeliveryOrderReturn::class)->handle($deliveryReturn);
+
+        $this->assertDatabaseHas('delivery_orders_out', [
+            'id' => $doOut->id,
+            'status' => 'partially_returned',
+        ]);
+        $this->assertDatabaseHas('consumable_stocks', [
+            'item_id' => $item->id,
+            'warehouse_id' => $warehouse->id,
+            'quantity' => 9,
+        ]);
+    }
+
+    public function test_arrival_confirmation_cannot_be_repeated(): void
+    {
+        [$user, $warehouse, $item, $project] = $this->makeFixtures();
+        $doOut = DeliveryOrderOut::create([
+            'do_number' => 'DO-OUT-ARRIVAL-ONCE',
+            'project_id' => $project->id,
+            'source_warehouse_id' => $warehouse->id,
+            'delivery_location' => 'Site Test',
+            'do_date' => today()->toDateString(),
+            'recipient_name' => 'PIC Test',
+            'dispatcher_user_id' => $user->id,
+            'status' => 'in_transit',
+        ]);
+
+        app(ConfirmDeliveryOrderOutArrival::class)->handle($doOut, today()->toDateString());
+
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        app(ConfirmDeliveryOrderOutArrival::class)->handle($doOut->fresh(), today()->toDateString());
     }
 
     // ── Dispatch with per-line warehouse_id ────────────────────────────────

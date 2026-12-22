@@ -65,6 +65,10 @@ class DispatchDeliveryOrderOut
             if ($record->source_warehouse_id === null && $lines->isNotEmpty()) {
                 $record->update(['source_warehouse_id' => $lines->first()->warehouse_id]);
             }
+
+            // Dispatch means the goods left the warehouse; site arrival is a
+            // separate confirmation recorded by ConfirmDeliveryOrderOutArrival.
+            $record->update(['status' => 'in_transit']);
         });
     }
 }

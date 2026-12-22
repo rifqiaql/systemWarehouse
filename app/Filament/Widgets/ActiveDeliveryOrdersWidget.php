@@ -32,7 +32,7 @@ class ActiveDeliveryOrdersWidget extends TableWidget
     {
         $returnableLines = fn ($query) => $query->whereHas('item', fn ($itemQuery) => $itemQuery->whereIn('type', ['tools', 'machinery']));
         $query = DeliveryOrderOut::query()
-            ->whereIn('status', ['dispatched', 'partially_returned'])
+            ->whereIn('status', ['in_transit', 'arrived', 'dispatched', 'partially_returned'])
             ->whereHas('consumableItems', fn ($lineQuery) => $returnableLines($lineQuery)->whereColumn('qty_returned', '<', 'qty_dispatched'))
             ->withSum(['consumableItems as returnable_dispatched_quantity' => $returnableLines], 'qty_dispatched')
             ->withSum(['consumableItems as returnable_returned_quantity' => $returnableLines], 'qty_returned')

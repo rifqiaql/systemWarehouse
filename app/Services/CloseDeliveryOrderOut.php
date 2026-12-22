@@ -19,7 +19,7 @@ class CloseDeliveryOrderOut
         DB::transaction(function () use ($deliveryOrderOut, $dispositions, $userId, $notes): void {
             $doOut = DeliveryOrderOut::query()->lockForUpdate()->findOrFail($deliveryOrderOut->getKey());
 
-            if (! in_array($doOut->status, ['dispatched', 'partially_returned'], true)) {
+            if (! in_array($doOut->status, ['arrived', 'dispatched', 'partially_returned'], true)) {
                 throw ValidationException::withMessages(['status' => 'DO Out ini sudah tidak berstatus aktif.']);
             }
 

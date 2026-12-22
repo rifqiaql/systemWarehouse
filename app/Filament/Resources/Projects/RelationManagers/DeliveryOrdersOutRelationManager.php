@@ -34,10 +34,17 @@ class DeliveryOrdersOutRelationManager extends RelationManager
                     ->label('Tanggal')
                     ->date('d M Y')
                     ->sortable(),
+                TextColumn::make('tanggal_tiba_di_site')
+                    ->label('Tiba di Site')
+                    ->date('d M Y')
+                    ->placeholder('-')
+                    ->toggleable(),
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
+                        'in_transit' => 'warning',
+                        'arrived' => 'success',
                         'dispatched' => 'warning',
                         'partially_returned' => 'info',
                         'fully_returned' => 'success',
@@ -45,7 +52,9 @@ class DeliveryOrdersOutRelationManager extends RelationManager
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'dispatched' => 'Terkirim (Di Site)',
+                        'in_transit' => 'Dalam Perjalanan',
+                        'arrived' => 'Tiba di Site',
+                        'dispatched' => 'Terkirim (Data Lama)',
                         'partially_returned' => 'Kembali Sebagian',
                         'fully_returned' => 'Kembali Lengkap',
                         'closed' => 'Selesai (Pemakaian Dicatat)',

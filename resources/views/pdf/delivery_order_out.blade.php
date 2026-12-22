@@ -141,7 +141,22 @@
             <td class="meta-label">Dispatcher</td>
             <td>: {{ $do->dispatcher?->name ?? '-' }}</td>
             <td class="meta-label">Status DO</td>
-            <td>: {{ $do->status === 'cancelled' ? 'DIBATALKAN' : strtoupper($do->status) }}</td>
+            <td>: {{ match ($do->status) {
+                'in_transit' => 'DALAM PERJALANAN',
+                'arrived' => 'TIBA DI SITE',
+                'dispatched' => 'TERKIRIM (DATA LAMA)',
+                'partially_returned' => 'KEMBALI SEBAGIAN',
+                'fully_returned' => 'KEMBALI LENGKAP',
+                'closed' => 'SELESAI (PEMAKAIAN DICATAT)',
+                'cancelled' => 'DIBATALKAN',
+                default => strtoupper($do->status),
+            } }}</td>
+        </tr>
+        <tr>
+            <td class="meta-label">Tanggal Tiba di Site</td>
+            <td>: {{ $do->tanggal_tiba_di_site?->translatedFormat('d F Y') ?? '-' }}</td>
+            <td class="meta-label">Catatan Kedatangan</td>
+            <td>: {{ $do->site_arrival_notes ?: '-' }}</td>
         </tr>
     </table>
 

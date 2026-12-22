@@ -28,8 +28,8 @@ class ListDeliveryOrderOuts extends ListRecords
     {
         return [
             'active' => Tab::make('Barang di Lapangan (Aktif)')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['dispatched', 'partially_returned']))
-                ->badge(fn () => DeliveryOrderOut::whereIn('status', ['dispatched', 'partially_returned'])->count())
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['in_transit', 'arrived', 'dispatched', 'partially_returned']))
+                ->badge(fn () => DeliveryOrderOut::whereIn('status', ['in_transit', 'arrived', 'dispatched', 'partially_returned'])->count())
                 ->badgeColor('warning'),
             'completed' => Tab::make('Selesai')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['fully_returned', 'closed']))

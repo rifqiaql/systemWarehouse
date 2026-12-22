@@ -24,7 +24,7 @@ class ProcessDeliveryOrderReturn
                 ->lockForUpdate()
                 ->findOrFail($record->do_out_id);
 
-            if (! in_array($doOut->status, ['dispatched', 'partially_returned'], true)) {
+            if (! in_array($doOut->status, ['arrived', 'dispatched', 'partially_returned'], true)) {
                 throw ValidationException::withMessages(['do_out_id' => 'DO Out ini sudah selesai dan tidak menerima transaksi return baru.']);
             }
 
