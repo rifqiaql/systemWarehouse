@@ -23,6 +23,7 @@ class DispatchDeliveryOrderOut
                 $project = Project::query()->lockForUpdate()->findOrFail($record->project_id);
                 $nextSequence = (DeliveryOrderOut::query()
                     ->where('project_id', $project->id)
+                    ->where('status', '!=', 'cancelled')
                     ->max('project_sequence') ?? 0) + 1;
 
                 $record->update(['project_sequence' => $nextSequence]);

@@ -27,6 +27,11 @@ class DeliveryOrderReturnPolicy
         return false;
     }
 
+    public function confirmArrival(User $user, DeliveryOrderReturn $deliveryOrderReturn): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function delete(User $user, DeliveryOrderReturn $deliveryOrderReturn): bool
     {
         return false;

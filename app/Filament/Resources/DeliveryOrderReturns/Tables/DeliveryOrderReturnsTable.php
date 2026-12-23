@@ -4,6 +4,8 @@ namespace App\Filament\Resources\DeliveryOrderReturns\Tables;
 
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
@@ -28,6 +30,22 @@ class DeliveryOrderReturnsTable
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
+                TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'in_transit' => 'Dalam Perjalanan',
+                        'received' => 'Tiba di Workshop',
+                        'cancelled' => 'Dibatalkan',
+                        default => 'Status Lama',
+                    })
+                    ->color(fn (?string $state): string => match ($state) {
+                        'in_transit' => 'warning',
+                        'received' => 'success',
+                        'cancelled' => 'danger',
+                        default => 'gray',
+                    })
+                    ->sortable(),
                 TextColumn::make('return_sequence')
                     ->label('Urutan Return')
                     ->formatStateUsing(fn (?int $state): string => $state ? "Return ke-{$state}" : '-')
@@ -48,9 +66,15 @@ class DeliveryOrderReturnsTable
                 TextColumn::make('sender_name')
                     ->label('Pengirim (Site)')
                     ->searchable(),
-                TextColumn::make('return_date')
-                    ->label('Tgl Kembali')
+                TextColumn::make('tanggal_kirim_dari_site')
+                    ->label('Tgl Kirim dari Site')
                     ->date('d M Y')
+                    ->placeholder('Data lama')
+                    ->sortable(),
+                TextColumn::make('return_date')
+                    ->label('Tgl Tiba di Workshop')
+                    ->date('d M Y')
+                    ->placeholder(fn ($record): string => $record->status === 'in_transit' ? 'Menunggu konfirmasi' : 'Tidak tercatat')
                     ->sortable(),
                 TextColumn::make('consumable_items_count')
                     ->label('Baris Item')
@@ -62,6 +86,13 @@ class DeliveryOrderReturnsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                SelectFilter::make('status')
+                    ->label('Status DO Return')
+                    ->options([
+                        'in_transit' => 'Dalam Perjalanan',
+                        'received' => 'Tiba di Workshop',
+                        'cancelled' => 'Dibatalkan',
+                    ]),
                 SelectFilter::make('destination_warehouse_id')
                     ->label('Gudang Penerima')
                     ->relationship('destinationWarehouse', 'name'),
@@ -69,6 +100,41 @@ class DeliveryOrderReturnsTable
             ->recordAction('view')
             ->recordUrl(null)
             ->recordActions([
+                Action::make('confirm_arrival')
+                    ->label('Konfirmasi Tiba di Workshop')
+                    ->icon(Heroicon::OutlinedMapPin)
+                    ->color('success')
+                    ->modalHeading('Konfirmasi Kedatangan Return di Workshop')
+                    ->modalDescription('Stok akan ditambahkan kembali setelah barang benar-benar diterima di workshop. Konfirmasi hanya dapat dilakukan satu kali.')
+                    ->modalSubmitActionLabel('Konfirmasi Tiba')
+                    ->schema([
+                        DatePicker::make('return_date')
+                            ->label('Tanggal Tiba di Workshop')
+                            ->default(today())
+                            ->minDate(fn ($record) => $record->tanggal_kirim_dari_site)
+                            ->maxDate(today())
+                            ->required(),
+                        Textarea::make('site_arrival_notes')
+                            ->label('Catatan Penerimaan')
+                            ->placeholder('Opsional: kondisi atau catatan saat barang diterima.')
+                            ->rows(3)
+                            ->maxLength(2000),
+                    ])
+                    ->action(function ($record, array $data): void {
+                        app(\App\Services\ProcessDeliveryOrderReturn::class)->handle(
+                            $record,
+                            (string) $data['return_date'],
+                            $data['site_arrival_notes'] ?? null,
+                        );
+
+                        \Filament\Notifications\Notification::make()
+                            ->title('Kedatangan DO Return dikonfirmasi dan stok diperbarui')
+                            ->success()
+                            ->send();
+                    })
+                    ->visible(fn ($record): bool => $record->status === 'in_transit'
+                        && $record->return_date === null
+                        && auth()->user()?->can('confirmArrival', $record)),
                 ViewAction::make()
                     ->label('Detail')
                     ->icon(Heroicon::OutlinedEye)
@@ -85,8 +151,19 @@ class DeliveryOrderReturnsTable
                                 TextEntry::make('return_sequence')
                                     ->label('Urutan Return untuk DO Ini')
                                     ->formatStateUsing(fn (?int $state): string => $state ? "Return ke-{$state}" : '-'),
+                                TextEntry::make('status')
+                                    ->label('Status')
+                                    ->badge()
+                                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                                        'in_transit' => 'Dalam Perjalanan',
+                                        'received' => 'Tiba di Workshop',
+                                        'cancelled' => 'Dibatalkan',
+                                        default => 'Status Lama',
+                                    }),
                                 TextEntry::make('destinationWarehouse.name')->label('Gudang Penerima'),
-                                TextEntry::make('return_date')->label('Tanggal Kembali')->date('d M Y'),
+                                TextEntry::make('tanggal_kirim_dari_site')->label('Tanggal Kirim dari Site ke Workshop')->date('d M Y')->placeholder('Data lama'),
+                                TextEntry::make('return_date')->label('Tanggal Tiba di Workshop')->date('d M Y')->placeholder('Menunggu konfirmasi'),
+                                TextEntry::make('site_arrival_notes')->label('Catatan Penerimaan')->placeholder('-')->columnSpanFull(),
                                 TextEntry::make('sender_name')->label('Pengirim dari Site'),
                                 TextEntry::make('receiver.name')->label('Petugas Penerima'),
                                 TextEntry::make('notes')->label('Catatan')->placeholder('-')->columnSpanFull(),

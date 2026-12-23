@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\DeliveryOrderReturns\Pages;
 
 use App\Filament\Resources\DeliveryOrderReturns\DeliveryOrderReturnResource;
-use App\Services\ProcessDeliveryOrderReturn as ProcessDeliveryOrderReturnService;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateDeliveryOrderReturn extends CreateRecord
@@ -15,8 +14,10 @@ class CreateDeliveryOrderReturn extends CreateRecord
         return $this->getResource()::getUrl('index');
     }
 
-    protected function afterCreate(): void
+    protected function mutateFormDataBeforeCreate(array $data): array
     {
-        app(ProcessDeliveryOrderReturnService::class)->handle($this->record);
+        $data['status'] = 'in_transit';
+
+        return $data;
     }
 }

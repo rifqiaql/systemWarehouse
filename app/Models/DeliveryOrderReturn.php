@@ -12,12 +12,15 @@ class DeliveryOrderReturn extends Model
 
     protected $fillable = [
         'return_number',
+        'status',
         'do_out_id',
         'return_sequence',
         'destination_warehouse_id',
         'receiver_user_id',
         'sender_name',
+        'tanggal_kirim_dari_site',
         'return_date',
+        'site_arrival_notes',
         'notes',
     ];
 
@@ -25,6 +28,8 @@ class DeliveryOrderReturn extends Model
     {
         return [
             'return_date' => 'date',
+            'status' => 'string',
+            'tanggal_kirim_dari_site' => 'date',
             'return_sequence' => 'integer',
         ];
     }

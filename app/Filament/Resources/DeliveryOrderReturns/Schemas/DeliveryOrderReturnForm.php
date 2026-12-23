@@ -4,6 +4,7 @@ namespace App\Filament\Resources\DeliveryOrderReturns\Schemas;
 
 use App\Models\DeliveryOrderOut;
 use App\Models\DoOutConsumableItem;
+use App\Models\DoReturnConsumableItem;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -55,10 +56,11 @@ class DeliveryOrderReturnForm
                             ->searchable()
                             ->preload()
                             ->required(),
-                        DatePicker::make('return_date')
-                            ->label('Tanggal Pengembalian')
+                        DatePicker::make('tanggal_kirim_dari_site')
+                            ->label('Tanggal Kirim dari Site ke Workshop')
                             ->default(now())
-                            ->required(),
+                            ->required()
+                            ->helperText('Tanggal aktual barang diberangkatkan dari site. Tanggal tiba dicatat saat konfirmasi penerimaan di workshop.'),
                         TextInput::make('sender_name')
                             ->label('Nama Pengirim (PIC Site)')
                             ->placeholder('Nama yang menyerahkan barang dari proyek')
@@ -163,16 +165,35 @@ class DeliveryOrderReturnForm
                 ->orWhereRaw('LOWER(name) LIKE ?', [$term]));
         }
 
-        return $query
+        $outItems = $query
             ->orderBy('id')
             ->limit(50)
-            ->get()
-            ->mapWithKeys(function (DoOutConsumableItem $outItem): array {
+            ->get();
+
+        if ($outItems->isEmpty()) {
+            return [];
+        }
+
+        $reservedQuantities = DoReturnConsumableItem::query()
+            ->selectRaw('do_out_consumable_item_id, SUM(qty_returned) as reserved_qty')
+            ->whereIn('do_out_consumable_item_id', $outItems->pluck('id'))
+            ->whereHas('deliveryOrderReturn', fn ($returnQuery) => $returnQuery
+                ->where('do_out_id', $doOutId)
+                ->where('status', 'in_transit'))
+            ->groupBy('do_out_consumable_item_id')
+            ->pluck('reserved_qty', 'do_out_consumable_item_id');
+
+        return $outItems
+            ->mapWithKeys(function (DoOutConsumableItem $outItem) use ($reservedQuantities): array {
                 $code = $outItem->item?->item_code ?? '-';
                 $name = $outItem->item?->name ?? 'Item';
                 $unit = $outItem->item?->unit ?? 'Unit';
-                $remaining = $outItem->qty_dispatched - $outItem->qty_returned;
+                $remaining = $outItem->qty_dispatched - $outItem->qty_returned - (int) ($reservedQuantities[$outItem->id] ?? 0);
                 $location = $outItem->storage_location ?: 'Umum';
+
+                if ($remaining < 1) {
+                    return [];
+                }
 
                 return [$outItem->id => "{$code} — {$name} (Gudang: " . ($outItem->warehouse?->name ?? 'DO lama') . "; {$location}; Terkirim: {$outItem->qty_dispatched}, Sisa: {$remaining} {$unit})"];
             })
@@ -200,6 +221,7 @@ class DeliveryOrderReturnForm
         return $query
             ->limit(50)
             ->get()
+            ->filter(fn (DeliveryOrderOut $do): bool => self::returnableItems($do->id) !== [])
             ->mapWithKeys(fn (DeliveryOrderOut $do): array => [
                 $do->id => "{$do->do_number} — Proyek: " . ($do->project?->name ?? '-') . " [Penerima: {$do->recipient_name}]",
             ])

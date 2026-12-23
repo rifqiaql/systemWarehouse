@@ -122,22 +122,32 @@
         <tr>
             <td class="meta-label">Ref. No. DO Out</td>
             <td>: <strong>{{ $ret->deliveryOrderOut?->do_number }}</strong></td>
-            <td class="meta-label">Tanggal Kembali</td>
-            <td>: {{ \Carbon\Carbon::parse($ret->return_date)->translatedFormat('d F Y') }}</td>
+            <td class="meta-label">Tiba di Workshop</td>
+            <td>: {{ $ret->return_date ? \Carbon\Carbon::parse($ret->return_date)->translatedFormat('d F Y') : 'Belum tiba' }}</td>
         </tr>
         <tr>
+            <td class="meta-label">Tanggal Kirim dari Site</td>
+            <td>: {{ $ret->tanggal_kirim_dari_site ? \Carbon\Carbon::parse($ret->tanggal_kirim_dari_site)->translatedFormat('d F Y') : '-' }}</td>
             <td class="meta-label">Gudang Penerima</td>
             <td>: {{ $ret->destinationWarehouse?->name }} ({{ $ret->destinationWarehouse?->code }})</td>
-            <td class="meta-label">Proyek Asal</td>
-            <td>: {{ $ret->deliveryOrderOut?->project?->name ?? '-' }}</td>
         </tr>
         <tr>
+            <td class="meta-label">Proyek Asal</td>
+            <td>: {{ $ret->deliveryOrderOut?->project?->name ?? '-' }}</td>
             <td class="meta-label">Pengirim (Site)</td>
             <td>: <strong>{{ $ret->sender_name }}</strong></td>
+        </tr>
+        <tr>
             <td class="meta-label">Penerima Gudang</td>
             <td>: <strong>{{ $ret->receiver?->name ?? '-' }}</strong></td>
+            <td class="meta-label">Status</td>
+            <td>: {{ $ret->status === 'in_transit' ? 'Dalam Perjalanan' : ($ret->status === 'received' ? 'Tiba di Workshop' : 'Dibatalkan') }}</td>
         </tr>
     </table>
+
+    @if(filled($ret->site_arrival_notes))
+        <div style="margin: 8px 0; font-size: 9pt;"><strong>Catatan Penerimaan:</strong> {{ $ret->site_arrival_notes }}</div>
+    @endif
 
     @if($ret->consumableItems->isNotEmpty())
         <div class="section-heading">B. BARANG YANG DIKEMBALIKAN</div>

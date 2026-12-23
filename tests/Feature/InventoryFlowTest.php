@@ -15,6 +15,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\AdjustConsumableStock;
+use App\Services\CancelDeliveryOrderOut;
 use App\Services\CloseDeliveryOrderOut;
 use App\Services\ConfirmDeliveryOrderOutArrival;
 use App\Services\DispatchDeliveryOrderOut;
@@ -52,7 +53,8 @@ class InventoryFlowTest extends TestCase
             'destination_warehouse_id' => $destination->id,
             'receiver_user_id' => $user->id,
             'sender_name' => 'Teknik Test',
-            'return_date' => '2026-12-15',
+            'status' => 'in_transit',
+            'tanggal_kirim_dari_site' => today()->toDateString(),
         ]);
         DoReturnConsumableItem::query()->create([
             'do_return_id' => $return->id,
@@ -63,7 +65,9 @@ class InventoryFlowTest extends TestCase
             'return_condition' => 'damaged',
         ]);
 
-        app(ProcessDeliveryOrderReturn::class)->handle($return);
+        app(ProcessDeliveryOrderReturn::class)->handle($return, today()->toDateString(), 'Diterima di workshop.');
+
+        $this->assertSame(today()->toDateString(), $return->fresh()->tanggal_kirim_dari_site?->toDateString());
 
         $this->assertStock($item, $source, '', 'good', 4);
         $this->assertStock($item, $destination, 'RAK B', 'damaged', 2);
@@ -91,7 +95,8 @@ class InventoryFlowTest extends TestCase
             'destination_warehouse_id' => $destination->id,
             'receiver_user_id' => $user->id,
             'sender_name' => 'Teknik Test',
-            'return_date' => '2026-12-15',
+            'status' => 'in_transit',
+            'tanggal_kirim_dari_site' => today()->toDateString(),
         ]);
         DoReturnConsumableItem::query()->create([
             'do_return_id' => $return->id,
@@ -103,7 +108,7 @@ class InventoryFlowTest extends TestCase
         ]);
 
         try {
-            app(ProcessDeliveryOrderReturn::class)->handle($return);
+            app(ProcessDeliveryOrderReturn::class)->handle($return, today()->toDateString());
             $this->fail('Expected an over-return validation error.');
         } catch (ValidationException) {
             // The transaction must preserve the issued line and destination balance.
@@ -112,6 +117,64 @@ class InventoryFlowTest extends TestCase
         $this->assertSame(3, $line->fresh()->qty_returned);
         $this->assertStock($item, $destination, '', 'good', 0);
         $this->assertSame(0, InventoryMovement::query()->where('movement_type', 'delivery_order_return')->count());
+    }
+
+    public function test_cancelled_delivery_orders_do_not_leave_gaps_in_project_sequence(): void
+    {
+        [$user, $source, , $item, $first, $firstLine] = $this->makeDeliveryOrder(quantity: 1);
+        $first->update(['project_sequence' => 1]);
+
+        $cancelled = DeliveryOrderOut::query()->create([
+            'do_number' => 'DO-OUT-TEST-CANCELLED',
+            'source_warehouse_id' => $source->id,
+            'project_id' => $first->project_id,
+            'dispatcher_user_id' => $user->id,
+            'recipient_name' => 'PIC Test',
+            'do_date' => '2026-12-16',
+            'status' => 'in_transit',
+            'project_sequence' => 2,
+        ]);
+        $third = DeliveryOrderOut::query()->create([
+            'do_number' => 'DO-OUT-TEST-THIRD',
+            'source_warehouse_id' => $source->id,
+            'project_id' => $first->project_id,
+            'dispatcher_user_id' => $user->id,
+            'recipient_name' => 'PIC Test',
+            'do_date' => '2026-12-17',
+            'status' => 'arrived',
+            'project_sequence' => 3,
+        ]);
+
+        app(CancelDeliveryOrderOut::class)->handle($cancelled, 'DO dibatalkan untuk pengujian.', $user->id);
+
+        $this->assertSame(1, $first->fresh()->project_sequence);
+        $this->assertSame(2, $third->fresh()->project_sequence);
+        $this->assertNull($cancelled->fresh()->project_sequence);
+        $this->assertSame('cancelled', $cancelled->fresh()->status);
+
+        $next = DeliveryOrderOut::query()->create([
+            'do_number' => 'DO-OUT-TEST-NEXT',
+            'source_warehouse_id' => $source->id,
+            'project_id' => $first->project_id,
+            'dispatcher_user_id' => $user->id,
+            'recipient_name' => 'PIC Test',
+            'do_date' => '2026-12-18',
+            'status' => 'dispatched',
+        ]);
+        DoOutConsumableItem::query()->create([
+            'do_out_id' => $next->id,
+            'item_id' => $item->id,
+            'storage_location' => '',
+            'qty_dispatched' => 1,
+            'qty_returned' => 0,
+            'qty_consumed' => 0,
+            'qty_lost' => 0,
+        ]);
+
+        app(DispatchDeliveryOrderOut::class)->handle($next);
+
+        $this->assertSame(3, $next->fresh()->project_sequence);
+        $this->assertSame(1, $firstLine->fresh()->qty_dispatched);
     }
 
     public function test_repaired_stock_moves_back_to_good_condition_with_auditable_movements(): void

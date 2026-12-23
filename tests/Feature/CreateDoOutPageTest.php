@@ -151,7 +151,8 @@ class CreateDoOutPageTest extends TestCase
             'destination_warehouse_id' => $warehouse->id,
             'receiver_user_id' => $user->id,
             'sender_name' => 'PIC Test',
-            'return_date' => today()->toDateString(),
+            'status' => 'in_transit',
+            'tanggal_kirim_dari_site' => today()->toDateString(),
         ]);
         DoReturnConsumableItem::create([
             'do_return_id' => $deliveryReturn->id,
@@ -160,7 +161,16 @@ class CreateDoOutPageTest extends TestCase
             'return_condition' => 'good',
             'qty_returned' => 1,
         ]);
-        app(ProcessDeliveryOrderReturn::class)->handle($deliveryReturn);
+        $this->assertSame(8, (int) ConsumableStock::query()
+            ->where('item_id', $item->id)
+            ->where('warehouse_id', $warehouse->id)
+            ->value('quantity'));
+        $this->assertSame(0, (int) $outLine->fresh()->qty_returned);
+
+        app(ProcessDeliveryOrderReturn::class)->handle($deliveryReturn, today()->toDateString(), 'Diterima kembali di workshop.');
+
+        $this->assertSame('received', $deliveryReturn->fresh()->status);
+        $this->assertSame(today()->toDateString(), $deliveryReturn->fresh()->return_date?->toDateString());
 
         $this->assertDatabaseHas('delivery_orders_out', [
             'id' => $doOut->id,
@@ -171,6 +181,13 @@ class CreateDoOutPageTest extends TestCase
             'warehouse_id' => $warehouse->id,
             'quantity' => 9,
         ]);
+
+        try {
+            app(ProcessDeliveryOrderReturn::class)->handle($deliveryReturn->fresh(), today()->toDateString());
+            $this->fail('Expected repeated workshop arrival confirmation to be rejected.');
+        } catch (\Illuminate\Validation\ValidationException) {
+            $this->assertSame(1, (int) $outLine->fresh()->qty_returned);
+        }
     }
 
     public function test_arrival_confirmation_cannot_be_repeated(): void
