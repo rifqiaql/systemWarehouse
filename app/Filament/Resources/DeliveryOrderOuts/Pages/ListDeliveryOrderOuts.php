@@ -26,21 +26,27 @@ class ListDeliveryOrderOuts extends ListRecords
 
     public function getTabs(): array
     {
+        $counts = DeliveryOrderOut::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+        $countStatuses = fn (array $statuses): int => (int) $counts->only($statuses)->sum();
+
         return [
             'active' => Tab::make('Barang di Lapangan (Aktif)')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['in_transit', 'arrived', 'dispatched', 'partially_returned']))
-                ->badge(fn () => DeliveryOrderOut::whereIn('status', ['in_transit', 'arrived', 'dispatched', 'partially_returned'])->count())
+                ->badge(fn () => $countStatuses(['in_transit', 'arrived', 'dispatched', 'partially_returned']))
                 ->badgeColor('warning'),
             'completed' => Tab::make('Selesai')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['fully_returned', 'closed']))
-                ->badge(fn () => DeliveryOrderOut::whereIn('status', ['fully_returned', 'closed'])->count())
+                ->badge(fn () => $countStatuses(['fully_returned', 'closed']))
                 ->badgeColor('success'),
             'cancelled' => Tab::make('Dibatalkan')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'cancelled'))
-                ->badge(fn () => DeliveryOrderOut::where('status', 'cancelled')->count())
+                ->badge(fn () => (int) ($counts['cancelled'] ?? 0))
                 ->badgeColor('danger'),
             'all' => Tab::make('Semua Dokumen')
-                ->badge(fn () => DeliveryOrderOut::count()),
+                ->badge(fn () => (int) $counts->sum()),
         ];
     }
 

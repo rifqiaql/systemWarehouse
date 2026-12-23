@@ -26,17 +26,22 @@ class ListDeliveryOrderReturns extends ListRecords
             return [];
         }
 
+        $counts = DeliveryOrderReturn::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         return [
             'in_transit' => Tab::make('Menunggu Tiba di Workshop')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'in_transit'))
-                ->badge(fn () => DeliveryOrderReturn::query()->where('status', 'in_transit')->count())
+                ->badge(fn () => (int) ($counts['in_transit'] ?? 0))
                 ->badgeColor('warning'),
             'received' => Tab::make('Tiba di Workshop')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'received'))
-                ->badge(fn () => DeliveryOrderReturn::query()->where('status', 'received')->count())
+                ->badge(fn () => (int) ($counts['received'] ?? 0))
                 ->badgeColor('success'),
             'all' => Tab::make('Semua DO Return')
-                ->badge(fn () => DeliveryOrderReturn::query()->count()),
+                ->badge(fn () => (int) $counts->sum()),
         ];
     }
 

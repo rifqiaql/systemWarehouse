@@ -182,6 +182,7 @@ class StockSummaryRelationManager extends RelationManager
                     ->schema(function (Item $record) use ($warehouseId): array {
                         $rows = $record->consumableStocks()->where('warehouse_id', $warehouseId)
                             ->where('quantity', '>', 0)->orderBy('storage_location')->orderBy('condition')->get();
+                        $stocksById = $rows->keyBy('id');
                         $html = '<div style="padding:12px 16px;border:1px solid #e5e7eb;border-radius:10px;background:#f8f7f5"><strong>Ringkasan saldo</strong><div style="margin-top:6px">Baik: ' . (int) $record->good_quantity . ' · Rusak: ' . (int) $record->damaged_quantity . ' · Total: ' . ((int) $record->good_quantity + (int) $record->damaged_quantity) . ' ' . e($record->unit) . '</div><div style="margin-top:4px;color:#6b7280;font-size:0.875rem">Pilih saldo di bawah untuk melihat lokasi/kondisi spesifik.</div></div>';
 
                         return [
@@ -191,7 +192,7 @@ class StockSummaryRelationManager extends RelationManager
                             ]))->placeholder('Pilih lokasi dan kondisi stok...')->required()->live(),
                             Select::make('new_condition')->label('Ubah kondisi menjadi')->options(['damaged' => 'Rusak', 'good' => 'Baik'])->placeholder('Pilih kondisi...')->required(),
                             TextInput::make('quantity')->label('Jumlah yang diubah')->numeric()->integer()->minValue(1)
-                                ->maxValue(fn (Get $get) => ConsumableStock::find($get('stock_id'))?->quantity ?? 1)
+                                ->maxValue(fn (Get $get) => $stocksById->get($get('stock_id'))?->quantity ?? 1)
                                 ->rules([function (Get $get) use ($record, $warehouseId): \Closure {
                                     return function (string $attribute, mixed $value, \Closure $fail) use ($get, $record, $warehouseId): void {
                                         $stock = ConsumableStock::query()->whereKey($get('stock_id'))
@@ -201,7 +202,7 @@ class StockSummaryRelationManager extends RelationManager
                                         }
                                     };
                                 }])
-                                ->helperText(fn (Get $get) => ($stock = ConsumableStock::find($get('stock_id')))
+                                ->helperText(fn (Get $get) => ($stock = $stocksById->get($get('stock_id')))
                                     ? "Maksimal {$stock->quantity} {$record->unit} pada saldo terpilih."
                                     : 'Pilih saldo untuk melihat jumlah maksimal.')
                                 ->required(),

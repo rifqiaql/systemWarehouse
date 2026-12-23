@@ -196,18 +196,20 @@ class DeliveryOrderOutForm
 
     private static function itemOptionLabel(int $itemId): ?string
     {
-        $item = Item::query()->find($itemId);
-        if (! $item) {
-            return null;
-        }
+        return self::rememberForRequest("item-label:{$itemId}", function () use ($itemId): ?string {
+            $item = Item::query()->find($itemId);
+            if (! $item) {
+                return null;
+            }
 
-        $quantity = (int) ConsumableStock::query()
-            ->where('item_id', $itemId)
-            ->where('condition', 'good')
-            ->where('quantity', '>', 0)
-            ->sum('quantity');
+            $quantity = (int) ConsumableStock::query()
+                ->where('item_id', $itemId)
+                ->where('condition', 'good')
+                ->where('quantity', '>', 0)
+                ->sum('quantity');
 
-        return self::formatItemLabel($item->item_code, $item->name, $item->unit, $quantity, self::warehouseLabelsByItem([$itemId])[$itemId] ?? []);
+            return self::formatItemLabel($item->item_code, $item->name, $item->unit, $quantity, self::warehouseLabelsByItem([$itemId])[$itemId] ?? []);
+        });
     }
 
     /** @param array<int, string> $warehouses */
@@ -237,7 +239,7 @@ class DeliveryOrderOutForm
             return [];
         }
 
-        return ConsumableStock::query()
+        return self::rememberForRequest('warehouse-labels:' . implode(',', $itemIds), fn (): array => ConsumableStock::query()
             ->join('warehouses', 'warehouses.id', '=', 'consumable_stocks.warehouse_id')
             ->whereIn('consumable_stocks.item_id', $itemIds)
             ->where('consumable_stocks.condition', 'good')
@@ -252,7 +254,7 @@ class DeliveryOrderOutForm
             ->map(fn ($rows): array => $rows->mapWithKeys(fn ($warehouse): array => [
                 $warehouse->id => "{$warehouse->code} ({$warehouse->total_quantity})",
             ])->all())
-            ->all();
+            ->all());
     }
 
     private static function stockAtLocation(int $itemId, int $warehouseId, string $location): ?int
@@ -261,11 +263,25 @@ class DeliveryOrderOutForm
             return null;
         }
 
-        return ConsumableStock::query()
+        $key = 'stock-at:' . serialize([$itemId, $warehouseId, $location]);
+
+        return self::rememberForRequest($key, fn (): ?int => ConsumableStock::query()
             ->where('warehouse_id', $warehouseId)
             ->where('item_id', $itemId)
             ->where('storage_location', $location)
             ->where('condition', 'good')
-            ->value('quantity');
+            ->value('quantity'));
+    }
+
+    private static function rememberForRequest(string $key, \Closure $lookup): mixed
+    {
+        $attributes = request()->attributes;
+        $key = self::class . ':' . $key;
+
+        if (! $attributes->has($key)) {
+            $attributes->set($key, $lookup());
+        }
+
+        return $attributes->get($key);
     }
 }

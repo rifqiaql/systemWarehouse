@@ -309,7 +309,7 @@ class DeliveryOrderOutsTable
 
     private static function sourceWarehousesLabel($record, bool $useCode = false): string
     {
-        $lines = $record->consumableItems()->with('warehouse')->get();
+        $lines = $record->consumableItems;
         $names = $lines
             ->map(function ($line) use ($useCode) {
                 $warehouse = $line->warehouse ?? $record->sourceWarehouse ?? self::warehouseFromMovement($record, $line->item_id);

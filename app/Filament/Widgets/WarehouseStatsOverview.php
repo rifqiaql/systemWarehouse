@@ -19,11 +19,14 @@ class WarehouseStatsOverview extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $goodStockQuery = $this->applyDashboardWarehouseFilter(ConsumableStock::query());
-        $goodStock = (int) $goodStockQuery->where('condition', 'good')->sum('quantity');
-
-        $damagedStockQuery = $this->applyDashboardWarehouseFilter(ConsumableStock::query());
-        $damagedStock = (int) $damagedStockQuery->where('condition', 'damaged')->sum('quantity');
+        $stockTotals = $this->applyDashboardWarehouseFilter(ConsumableStock::query())
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN condition = ? THEN quantity ELSE 0 END), 0) as good_quantity,
+                 COALESCE(SUM(CASE WHEN condition = ? THEN quantity ELSE 0 END), 0) as damaged_quantity',
+                ['good', 'damaged'],
+            )->first();
+        $goodStock = (int) $stockTotals->good_quantity;
+        $damagedStock = (int) $stockTotals->damaged_quantity;
 
         $configuredThresholds = Item::query()
             ->where('type', 'consumable')

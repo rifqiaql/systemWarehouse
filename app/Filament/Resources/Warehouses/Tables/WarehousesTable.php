@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Warehouses\Tables;
 
 use App\Filament\Resources\Warehouses\WarehouseResource;
+use App\Models\ConsumableStock;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -18,6 +19,12 @@ class WarehousesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query
+                ->withSum(['consumableStocks as good_stock_quantity' => fn ($stocks) => $stocks->where('condition', 'good')], 'quantity')
+                ->addSelect(['stock_item_count' => ConsumableStock::query()
+                    ->selectRaw('COUNT(DISTINCT item_id)')
+                    ->whereColumn('warehouse_id', 'warehouses.id')
+                    ->where('quantity', '>', 0)]))
             ->columns([
                 TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('code')
@@ -47,17 +54,13 @@ class WarehousesTable
                     ->label('Total Kuantitas Stok Baik')
                     ->badge()
                     ->color('success')
-                    ->getStateUsing(fn ($record) => (int) $record->consumableStocks()
-                        ->where('condition', 'good')
-                        ->sum('quantity'))
+                    ->getStateUsing(fn ($record): int => (int) $record->good_stock_quantity)
                     ->description('Semua kategori barang dengan kondisi baik.'),
                 TextColumn::make('consumable_types_count')
                     ->label('Jenis Item Dengan Stok')
                     ->badge()
                     ->color('info')
-                    ->getStateUsing(function ($record) {
-                        return $record->consumableStocks()->where('quantity', '>', 0)->distinct('item_id')->count('item_id');
-                    }),
+                    ->getStateUsing(fn ($record): int => (int) $record->stock_item_count),
                 TextColumn::make('address')
                     ->label('Alamat')
                     ->limit(40)

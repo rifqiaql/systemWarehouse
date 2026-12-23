@@ -15,6 +15,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 
 class DeliveryOrderReturnForm
 {
@@ -148,10 +149,9 @@ class DeliveryOrderReturnForm
             return [];
         }
 
-        $query = DoOutConsumableItem::query()
+        $query = self::onlyAvailableLines(DoOutConsumableItem::query()
             ->with(['item', 'warehouse'])
-            ->where('do_out_id', $doOutId)
-            ->whereColumn('qty_returned', '<', 'qty_dispatched');
+            ->where('do_out_id', $doOutId));
 
         if (filled($search)) {
             $term = '%' . mb_strtolower(trim($search)) . '%';
@@ -201,7 +201,7 @@ class DeliveryOrderReturnForm
         $query = DeliveryOrderOut::query()
             ->with('project')
             ->whereIn('status', ['arrived', 'dispatched', 'partially_returned'])
-            ->whereHas('consumableItems', fn ($itemQuery) => $itemQuery->whereColumn('qty_returned', '<', 'qty_dispatched'))
+            ->whereHas('consumableItems', fn (Builder $itemQuery) => self::onlyAvailableLines($itemQuery))
             ->orderByDesc('do_date')
             ->orderByDesc('id');
 
@@ -216,10 +216,22 @@ class DeliveryOrderReturnForm
         return $query
             ->limit(50)
             ->get()
-            ->filter(fn (DeliveryOrderOut $do): bool => self::returnableItems($do->id) !== [])
             ->mapWithKeys(fn (DeliveryOrderOut $do): array => [
                 $do->id => "{$do->do_number} — Proyek: " . ($do->project?->name ?? '-') . " [Penerima: {$do->recipient_name}]",
             ])
             ->all();
+    }
+
+    private static function onlyAvailableLines(Builder $query): Builder
+    {
+        return $query->whereRaw(
+            'do_out_consumable_items.qty_dispatched > do_out_consumable_items.qty_returned + COALESCE((
+                SELECT SUM(rci.qty_returned)
+                FROM do_return_consumable_items rci
+                JOIN delivery_order_returns dor ON dor.id = rci.do_return_id
+                WHERE rci.do_out_consumable_item_id = do_out_consumable_items.id AND dor.status = ?
+            ), 0)',
+            ['in_transit'],
+        );
     }
 }
