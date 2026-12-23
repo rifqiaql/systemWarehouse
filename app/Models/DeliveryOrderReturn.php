@@ -5,9 +5,17 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 
 class DeliveryOrderReturn extends Model
 {
+    public static function arrivalSchemaReady(): bool
+    {
+        return Schema::hasColumns('delivery_order_returns', [
+            'status', 'tanggal_kirim_dari_site', 'site_arrival_notes',
+        ]);
+    }
+
     protected $table = 'delivery_order_returns';
 
     protected $fillable = [
@@ -52,5 +60,21 @@ class DeliveryOrderReturn extends Model
     public function consumableItems(): HasMany
     {
         return $this->hasMany(DoReturnConsumableItem::class, 'do_return_id');
+    }
+
+    public function receivingWarehouseFor(DoReturnConsumableItem $item): ?Warehouse
+    {
+        return $item->deliveryOrderOutItem?->warehouse
+            ?? $this->deliveryOrderOut?->sourceWarehouse
+            ?? $this->destinationWarehouse;
+    }
+
+    public function receivingWarehousesLabel(): string
+    {
+        return $this->consumableItems
+            ->map(fn (DoReturnConsumableItem $item) => $this->receivingWarehouseFor($item)?->name)
+            ->filter()
+            ->unique()
+            ->implode(', ') ?: ($this->destinationWarehouse?->name ?? 'Gudang asal belum tercatat');
     }
 }

@@ -22,6 +22,10 @@ class ListDeliveryOrderReturns extends ListRecords
 
     public function getTabs(): array
     {
+        if (! DeliveryOrderReturn::arrivalSchemaReady()) {
+            return [];
+        }
+
         return [
             'in_transit' => Tab::make('Menunggu Tiba di Workshop')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('status', 'in_transit'))
@@ -38,6 +42,13 @@ class ListDeliveryOrderReturns extends ListRecords
 
     public function getDefaultActiveTab(): string | int | null
     {
-        return 'in_transit';
+        return DeliveryOrderReturn::arrivalSchemaReady() ? 'in_transit' : null;
+    }
+
+    public function getSubheading(): string | \Illuminate\Contracts\Support\Htmlable | null
+    {
+        return DeliveryOrderReturn::arrivalSchemaReady()
+            ? 'Konfirmasi penerimaan melalui tab Menunggu Tiba di Workshop.'
+            : 'Data lama ditampilkan. Jalankan php artisan migrate untuk mengaktifkan konfirmasi kedatangan.';
     }
 }

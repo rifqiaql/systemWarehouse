@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\DeliveryOrderOuts\Pages\CreateDeliveryOrderOut;
+use App\Filament\Resources\DeliveryOrderReturns\Pages\ListDeliveryOrderReturns;
+use App\Filament\Resources\DeliveryOrderReturns\Pages\CreateDeliveryOrderReturn;
+use App\Filament\Resources\DeliveryOrderReturns\DeliveryOrderReturnResource;
 use App\Models\Client;
 use App\Models\ConsumableStock;
 use App\Models\DeliveryOrderOut;
@@ -17,6 +20,8 @@ use App\Services\DispatchDeliveryOrderOut;
 use App\Services\ConfirmDeliveryOrderOutArrival;
 use App\Services\ProcessDeliveryOrderReturn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -61,6 +66,30 @@ class CreateDoOutPageTest extends TestCase
 
         Livewire::actingAs($user)
             ->test(CreateDeliveryOrderOut::class)
+            ->assertStatus(200);
+    }
+
+    public function test_return_list_can_show_legacy_data_before_arrival_migrations(): void
+    {
+        [$user] = $this->makeFixtures();
+
+        Schema::table('delivery_order_returns', function (Blueprint $table): void {
+            $table->dropColumn(['status', 'tanggal_kirim_dari_site', 'site_arrival_notes']);
+        });
+
+        $this->assertFalse(DeliveryOrderReturnResource::canCreate());
+
+        Livewire::actingAs($user)
+            ->test(ListDeliveryOrderReturns::class)
+            ->assertStatus(200);
+    }
+
+    public function test_return_list_loads_with_arrival_workflow(): void
+    {
+        [$user] = $this->makeFixtures();
+
+        Livewire::actingAs($user)
+            ->test(ListDeliveryOrderReturns::class)
             ->assertStatus(200);
     }
 
@@ -145,22 +174,25 @@ class CreateDoOutPageTest extends TestCase
         $this->assertSame('Diterima oleh PIC site.', $doOut->site_arrival_notes);
 
         $outLine = $doOut->consumableItems()->where('warehouse_id', $warehouse->id)->firstOrFail();
-        $deliveryReturn = DeliveryOrderReturn::create([
-            'return_number' => 'DO-RET-FORM-001',
-            'do_out_id' => $doOut->id,
-            'destination_warehouse_id' => $warehouse->id,
-            'receiver_user_id' => $user->id,
-            'sender_name' => 'PIC Test',
-            'status' => 'in_transit',
-            'tanggal_kirim_dari_site' => today()->toDateString(),
-        ]);
-        DoReturnConsumableItem::create([
-            'do_return_id' => $deliveryReturn->id,
-            'do_out_consumable_item_id' => $outLine->id,
-            'storage_location' => '',
-            'return_condition' => 'good',
-            'qty_returned' => 1,
-        ]);
+        $secondLine = $doOut->consumableItems()->where('warehouse_id', $secondWarehouse->id)->firstOrFail();
+        Livewire::actingAs($user)
+            ->test(CreateDeliveryOrderReturn::class)
+            ->fillForm([
+                'return_number' => 'DO-RET-FORM-001',
+                'do_out_id' => $doOut->id,
+                'tanggal_kirim_dari_site' => today()->toDateString(),
+                'sender_name' => 'PIC Test',
+                'receiver_user_id' => $user->id,
+                'consumableItems' => [
+                    ['do_out_consumable_item_id' => $outLine->id, 'storage_location' => '', 'return_condition' => 'good', 'qty_returned' => 1],
+                    ['do_out_consumable_item_id' => $secondLine->id, 'storage_location' => '', 'return_condition' => 'good', 'qty_returned' => 1],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $deliveryReturn = DeliveryOrderReturn::query()->where('return_number', 'DO-RET-FORM-001')->firstOrFail();
+        $this->assertSame('Gudang A, Gudang B', $deliveryReturn->receivingWarehousesLabel());
         $this->assertSame(8, (int) ConsumableStock::query()
             ->where('item_id', $item->id)
             ->where('warehouse_id', $warehouse->id)
@@ -180,6 +212,11 @@ class CreateDoOutPageTest extends TestCase
             'item_id' => $item->id,
             'warehouse_id' => $warehouse->id,
             'quantity' => 9,
+        ]);
+        $this->assertDatabaseHas('consumable_stocks', [
+            'item_id' => $item->id,
+            'warehouse_id' => $secondWarehouse->id,
+            'quantity' => 3,
         ]);
 
         try {

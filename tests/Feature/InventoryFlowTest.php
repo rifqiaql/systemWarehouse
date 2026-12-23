@@ -70,7 +70,8 @@ class InventoryFlowTest extends TestCase
         $this->assertSame(today()->toDateString(), $return->fresh()->tanggal_kirim_dari_site?->toDateString());
 
         $this->assertStock($item, $source, '', 'good', 4);
-        $this->assertStock($item, $destination, 'RAK B', 'damaged', 2);
+        $this->assertStock($item, $source, 'RAK B', 'damaged', 2);
+        $this->assertStock($item, $destination, 'RAK B', 'damaged', 0);
         $this->assertSame('partially_returned', $out->fresh()->status);
 
         app(CloseDeliveryOrderOut::class)->handle($out, [
@@ -81,7 +82,7 @@ class InventoryFlowTest extends TestCase
         $this->assertSame(3, $line->fresh()->qty_consumed);
         $this->assertSame(1, $line->fresh()->qty_lost);
         $this->assertStock($item, $source, '', 'good', 4);
-        $this->assertStock($item, $destination, 'RAK B', 'damaged', 2);
+        $this->assertStock($item, $source, 'RAK B', 'damaged', 2);
     }
 
     public function test_return_over_original_issued_quantity_rolls_back_stock_and_return_line(): void

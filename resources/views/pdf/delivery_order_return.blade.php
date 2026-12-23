@@ -128,8 +128,8 @@
         <tr>
             <td class="meta-label">Tanggal Kirim dari Site</td>
             <td>: {{ $ret->tanggal_kirim_dari_site ? \Carbon\Carbon::parse($ret->tanggal_kirim_dari_site)->translatedFormat('d F Y') : '-' }}</td>
-            <td class="meta-label">Gudang Penerima</td>
-            <td>: {{ $ret->destinationWarehouse?->name }} ({{ $ret->destinationWarehouse?->code }})</td>
+            <td class="meta-label">Gudang Asal Barang</td>
+            <td>: {{ $ret->receivingWarehousesLabel() }}</td>
         </tr>
         <tr>
             <td class="meta-label">Proyek Asal</td>
@@ -159,7 +159,7 @@
                     <th style="width: 25%;">Nama Barang</th>
                     <th style="width: 12%; text-align: center;">Qty Kembali</th>
                     <th style="width: 13%;">Kondisi</th>
-                    <th style="width: 18%;">Sublokasi Tujuan</th>
+                    <th style="width: 18%;">Gudang / Sublokasi</th>
                     <th style="width: 12%;">Satuan</th>
                 </tr>
             </thead>
@@ -171,7 +171,7 @@
                         <td>{{ $c->item?->name }}</td>
                         <td style="text-align: center; font-weight: bold;">{{ $c->qty_returned }}</td>
                         <td>{{ $c->return_condition === 'damaged' ? 'RUSAK' : 'BAIK' }}</td>
-                        <td>{{ $c->storage_location ?: 'Umum' }}</td>
+                        <td>{{ $ret->receivingWarehouseFor($c)?->name ?? '-' }} / {{ $c->storage_location ?: 'Umum' }}</td>
                         <td>{{ $c->item?->unit }}</td>
                     </tr>
                 @endforeach

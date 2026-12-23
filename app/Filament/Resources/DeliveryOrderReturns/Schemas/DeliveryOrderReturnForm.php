@@ -50,12 +50,6 @@ class DeliveryOrderReturnForm
                             ->afterStateUpdated(fn (Set $set) => $set('consumableItems', []))
                             ->disabled(fn ($record) => $record !== null)
                             ->helperText('Daftar berisi DO Out yang masih aktif dan memiliki sisa barang. Jika referensi diganti, pilihan barang return akan dikosongkan.'),
-                        Select::make('destination_warehouse_id')
-                            ->label('Gudang Tujuan Penerimaan')
-                            ->relationship('destinationWarehouse', 'name')
-                            ->searchable()
-                            ->preload()
-                            ->required(),
                         DatePicker::make('tanggal_kirim_dari_site')
                             ->label('Tanggal Kirim dari Site ke Workshop')
                             ->default(now())
@@ -117,6 +111,7 @@ class DeliveryOrderReturnForm
                                             })
                                             ->searchable()
                                             ->searchPrompt('Cari kode SP atau nama barang dari DO Out ini...')
+                                            ->helperText('Barang otomatis kembali ke gudang asal pada baris DO Out yang dipilih.')
                                             ->required()
                                             ->columnSpanFull(),
 

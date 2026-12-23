@@ -16,13 +16,18 @@ use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use App\Models\DeliveryOrderOut;
+use App\Models\DeliveryOrderReturn;
+use App\Models\Warehouse;
 
 class DeliveryOrderReturnsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with(['deliveryOrderOut.project', 'destinationWarehouse', 'receiver']))
+            ->modifyQueryUsing(fn ($query) => $query->with([
+                'deliveryOrderOut.project', 'deliveryOrderOut.sourceWarehouse', 'destinationWarehouse', 'receiver',
+                'consumableItems.deliveryOrderOutItem.warehouse',
+            ]))
             ->columns([
                 TextColumn::make('row_index')->label('No.')->rowIndex(),
                 TextColumn::make('return_number')
@@ -32,6 +37,7 @@ class DeliveryOrderReturnsTable
                     ->weight('bold'),
                 TextColumn::make('status')
                     ->label('Status')
+                    ->visible(fn (): bool => DeliveryOrderReturn::arrivalSchemaReady())
                     ->badge()
                     ->formatStateUsing(fn (?string $state): string => match ($state) {
                         'in_transit' => 'Dalam Perjalanan',
@@ -60,14 +66,15 @@ class DeliveryOrderReturnsTable
                     ->label('Urutan DO Proyek')
                     ->formatStateUsing(fn (?int $state): string => $state ? "DO ke-{$state}" : '-')
                     ->sortable(),
-                TextColumn::make('destinationWarehouse.name')
-                    ->label('Gudang Penerima')
-                    ->sortable(),
+                TextColumn::make('receiving_warehouses')
+                    ->label('Gudang Asal Barang')
+                    ->getStateUsing(fn (DeliveryOrderReturn $record): string => $record->receivingWarehousesLabel()),
                 TextColumn::make('sender_name')
                     ->label('Pengirim (Site)')
                     ->searchable(),
                 TextColumn::make('tanggal_kirim_dari_site')
                     ->label('Tgl Kirim dari Site')
+                    ->visible(fn (): bool => DeliveryOrderReturn::arrivalSchemaReady())
                     ->date('d M Y')
                     ->placeholder('Data lama')
                     ->sortable(),
@@ -88,14 +95,28 @@ class DeliveryOrderReturnsTable
             ->filters([
                 SelectFilter::make('status')
                     ->label('Status DO Return')
+                    ->visible(fn (): bool => DeliveryOrderReturn::arrivalSchemaReady())
                     ->options([
                         'in_transit' => 'Dalam Perjalanan',
                         'received' => 'Tiba di Workshop',
                         'cancelled' => 'Dibatalkan',
                     ]),
-                SelectFilter::make('destination_warehouse_id')
-                    ->label('Gudang Penerima')
-                    ->relationship('destinationWarehouse', 'name'),
+                SelectFilter::make('source_warehouse')
+                    ->label('Gudang Asal Barang')
+                    ->options(fn () => Warehouse::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $warehouseId = $data['value'] ?? null;
+
+                        return $query->when($warehouseId, fn (Builder $query) => $query->where(function (Builder $query) use ($warehouseId): void {
+                            $query->whereHas('consumableItems.deliveryOrderOutItem', fn (Builder $line) => $line
+                                ->where('warehouse_id', $warehouseId)
+                                ->orWhere(fn (Builder $line) => $line->whereNull('warehouse_id')
+                                    ->whereHas('deliveryOrderOut', fn (Builder $out) => $out->where('source_warehouse_id', $warehouseId))))
+                                ->orWhere(fn (Builder $legacy) => $legacy->where('destination_warehouse_id', $warehouseId)
+                                    ->whereDoesntHave('consumableItems.deliveryOrderOutItem.warehouse')
+                                    ->whereDoesntHave('deliveryOrderOut.sourceWarehouse'));
+                        }));
+                    }),
             ])
             ->recordAction('view')
             ->recordUrl(null)
@@ -160,7 +181,8 @@ class DeliveryOrderReturnsTable
                                         'cancelled' => 'Dibatalkan',
                                         default => 'Status Lama',
                                     }),
-                                TextEntry::make('destinationWarehouse.name')->label('Gudang Penerima'),
+                                TextEntry::make('receiving_warehouses')->label('Gudang Asal Barang')
+                                    ->state(fn (DeliveryOrderReturn $record): string => $record->receivingWarehousesLabel()),
                                 TextEntry::make('tanggal_kirim_dari_site')->label('Tanggal Kirim dari Site ke Workshop')->date('d M Y')->placeholder('Data lama'),
                                 TextEntry::make('return_date')->label('Tanggal Tiba di Workshop')->date('d M Y')->placeholder('Menunggu konfirmasi'),
                                 TextEntry::make('site_arrival_notes')->label('Catatan Penerimaan')->placeholder('-')->columnSpanFull(),
@@ -176,6 +198,8 @@ class DeliveryOrderReturnsTable
                                     ->schema([
                                         TextEntry::make('deliveryOrderOutItem.item.item_code')->label('Kode'),
                                         TextEntry::make('deliveryOrderOutItem.item.name')->label('Nama Barang'),
+                                        TextEntry::make('receiving_warehouse')->label('Gudang Asal')
+                                            ->state(fn ($record) => $record->deliveryOrderReturn?->receivingWarehouseFor($record)?->name ?? '-'),
                                         TextEntry::make('qty_returned')->label('Qty Kembali'),
                                         TextEntry::make('return_condition')->label('Kondisi')->badge()->formatStateUsing(fn (?string $state) => $state === 'damaged' ? 'Rusak' : 'Baik'),
                                         TextEntry::make('storage_location')->label('Sublokasi Tujuan')->placeholder('Umum'),

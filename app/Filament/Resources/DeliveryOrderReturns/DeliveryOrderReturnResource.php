@@ -24,6 +24,11 @@ class DeliveryOrderReturnResource extends Resource
     protected static ?int $navigationSort = 2;
     protected static ?string $recordTitleAttribute = 'return_number';
 
+    public static function canCreate(): bool
+    {
+        return parent::canCreate() && DeliveryOrderReturn::arrivalSchemaReady();
+    }
+
     public static function form(Schema $schema): Schema
     {
         return DeliveryOrderReturnForm::configure($schema);

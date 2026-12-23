@@ -23,7 +23,8 @@ class PdfController extends Controller
     public function deliveryOrderReturn(DeliveryOrderReturn $ret)
     {
         Gate::authorize('view', $ret);
-        $ret->load(['destinationWarehouse', 'deliveryOrderOut.project', 'receiver', 'consumableItems.item']);
+        $ret->load(['destinationWarehouse', 'deliveryOrderOut.project', 'deliveryOrderOut.sourceWarehouse', 'receiver',
+            'consumableItems.item', 'consumableItems.deliveryOrderOutItem.warehouse']);
 
         $pdf = Pdf::loadView('pdf.delivery_order_return', compact('ret'))
             ->setPaper('a4', 'portrait');

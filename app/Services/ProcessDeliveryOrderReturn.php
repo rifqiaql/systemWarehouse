@@ -104,10 +104,16 @@ class ProcessDeliveryOrderReturn
                 if (! in_array($condition, ['good', 'damaged'], true)) {
                     throw ValidationException::withMessages(['consumableItems' => 'Kondisi barang kembali tidak valid.']);
                 }
-                // Restore stock to the original source warehouse recorded on the DO Out line,
-                // falling back to the return's destination warehouse only for legacy records
-                // created before line-level warehouse tracking was introduced.
-                $restoreWarehouseId = (int) ($outLine->warehouse_id ?? $record->destination_warehouse_id);
+                $restoreWarehouseId = (int) ($outLine->warehouse_id
+                    ?? $doOut->source_warehouse_id
+                    ?? $record->destination_warehouse_id
+                    ?? 0);
+
+                if ($restoreWarehouseId < 1) {
+                    throw ValidationException::withMessages([
+                        'consumableItems' => 'Gudang asal barang pada DO Out tidak tercatat. Periksa DO Out sebelum mengonfirmasi return.',
+                    ]);
+                }
 
                 app(ChangeInventoryStock::class)->change(
                     (int) $outLine->item_id,
