@@ -121,25 +121,6 @@ class DeliveryOrderOutsTable
                     ->label('Detail')
                     ->icon(Heroicon::OutlinedEye)
                     ->infolist([
-                        Section::make('Barang dalam DO')
-                            ->schema([
-                                RepeatableEntry::make('consumableItems')
-                                    ->hiddenLabel()
-                                    ->columns(4)
-                                    ->state(fn ($record) => $record->consumableItems()->with(['item', 'warehouse', 'deliveryOrderOut.sourceWarehouse'])->orderBy('id')->get())
-                                    ->schema([
-                                        TextEntry::make('item.item_code')->label('Kode Item')->weight('bold'),
-                                        TextEntry::make('item.name')->label('Nama Barang')->wrap(),
-                                        TextEntry::make('warehouse_name')
-                                            ->label('Gudang Sumber')
-                                            ->getStateUsing(fn ($record): string => self::lineWarehouseName($record)),
-                                        TextEntry::make('qty_dispatched')->label('Qty Kirim')->suffix(fn ($record) => ' ' . ($record->item?->unit ?? 'unit')),
-                                        TextEntry::make('storage_location')->label('Sublokasi Asal')->placeholder('Umum'),
-                                        TextEntry::make('qty_returned')->label('Qty Kembali'),
-                                        TextEntry::make('qty_consumed')->label('Qty Terpakai'),
-                                        TextEntry::make('qty_lost')->label('Qty Hilang'),
-                                    ]),
-                            ]),
                         Section::make('Informasi DO Out')
                             ->columns(2)
                             ->schema([
@@ -176,6 +157,30 @@ class DeliveryOrderOutsTable
                                     ->label(fn ($record): string => $record->status === 'cancelled' ? 'Alasan Pembatalan' : 'Catatan Penyelesaian')
                                     ->placeholder('-')->columnSpanFull(),
                                 TextEntry::make('notes')->label('Catatan')->placeholder('-')->columnSpanFull(),
+                            ]),
+                        Section::make('Barang dalam DO')
+                            ->schema([
+                                RepeatableEntry::make('consumableItems')
+                                    ->hiddenLabel()
+                                    ->columns(4)
+                                    ->state(fn ($record) => $record->consumableItems()
+                                        ->selectRaw('do_out_consumable_items.*, ROW_NUMBER() OVER (ORDER BY do_out_consumable_items.id) as line_number')
+                                        ->with(['item', 'warehouse', 'deliveryOrderOut.sourceWarehouse'])
+                                        ->orderBy('id')
+                                        ->get())
+                                    ->schema([
+                                        TextEntry::make('line_number')->label('No.')->badge()->color('primary'),
+                                        TextEntry::make('item.item_code')->label('Kode Item')->weight('bold'),
+                                        TextEntry::make('item.name')->label('Nama Barang')->wrap(),
+                                        TextEntry::make('warehouse_name')
+                                            ->label('Gudang Sumber')
+                                            ->getStateUsing(fn ($record): string => self::lineWarehouseName($record)),
+                                        TextEntry::make('qty_dispatched')->label('Qty Kirim')->suffix(fn ($record) => ' ' . ($record->item?->unit ?? 'unit')),
+                                        TextEntry::make('storage_location')->label('Sublokasi Asal')->placeholder('Umum'),
+                                        TextEntry::make('qty_returned')->label('Qty Kembali'),
+                                        TextEntry::make('qty_consumed')->label('Qty Terpakai'),
+                                        TextEntry::make('qty_lost')->label('Qty Hilang'),
+                                    ]),
                             ]),
                     ]),
                 Action::make('confirm_arrival')
