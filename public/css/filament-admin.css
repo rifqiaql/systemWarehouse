@@ -263,3 +263,109 @@ html.dark .was-brand-copy small {
         padding-inline: .8rem;
     }
 }
+
+/* Give read-only detail modals a clear label/value hierarchy. */
+.fi-modal-window .fi-section {
+    overflow: hidden;
+    border: 1px solid rgb(88 74 63 / 10%);
+    box-shadow: 0 8px 24px rgb(61 45 34 / 5%);
+}
+
+.fi-modal-window .fi-section-header {
+    min-height: 3.35rem;
+    padding-inline: 1.25rem;
+    background: linear-gradient(90deg, rgb(233 91 42 / 8%), rgb(233 91 42 / 2%));
+    border-bottom: 1px solid rgb(88 74 63 / 10%);
+}
+
+.fi-modal-window .fi-section-header-heading {
+    color: #34302d;
+    font-size: .96rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+
+.fi-modal-window .fi-section-header-description {
+    margin-top: .25rem;
+    color: #77716b;
+    font-size: .8rem;
+    line-height: 1.45;
+}
+
+.fi-modal-window .fi-section-content {
+    padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.fi-modal-window .fi-in-entry {
+    min-width: 0;
+    padding: .6rem .7rem;
+    border-radius: .65rem;
+    background: rgb(120 103 88 / 3.5%);
+}
+
+.fi-modal-window .fi-in-entry-label {
+    color: #77716b;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .045em;
+    line-height: 1.35;
+    text-transform: uppercase;
+}
+
+.fi-modal-window .fi-in-entry-content {
+    margin-top: .22rem;
+    color: #282624;
+    font-size: .91rem;
+    font-weight: 550;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.fi-modal-window .fi-in-entry-content .fi-badge {
+    font-weight: 600;
+}
+
+.fi-modal-window .fi-in-repeatable {
+    border-color: rgb(88 74 63 / 13%);
+    border-radius: .8rem;
+    background: #fff;
+    padding: .7rem;
+}
+
+html.dark .fi-modal-window .fi-section {
+    border-color: rgb(255 255 255 / 9%);
+}
+
+html.dark .fi-modal-window .fi-section-header {
+    background: linear-gradient(90deg, rgb(233 91 42 / 14%), rgb(233 91 42 / 4%));
+    border-bottom-color: rgb(255 255 255 / 9%);
+}
+
+html.dark .fi-modal-window .fi-section-header-heading,
+html.dark .fi-modal-window .fi-in-entry-content {
+    color: #f1eeeb;
+}
+
+html.dark .fi-modal-window .fi-section-header-description,
+html.dark .fi-modal-window .fi-in-entry-label {
+    color: #aaa39c;
+}
+
+html.dark .fi-modal-window .fi-in-entry {
+    background: rgb(255 255 255 / 3%);
+}
+
+html.dark .fi-modal-window .fi-in-repeatable {
+    background: #1c1e21;
+    border-color: rgb(255 255 255 / 10%);
+}
+
+@media (max-width: 40rem) {
+    .fi-modal-window .fi-section-content {
+        padding: .8rem;
+    }
+
+    .fi-modal-window .fi-in-entry {
+        padding: .5rem .6rem;
+    }
+}

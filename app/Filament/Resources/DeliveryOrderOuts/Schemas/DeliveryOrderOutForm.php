@@ -108,7 +108,9 @@ class DeliveryOrderOutForm
                                         $set('qty_dispatched', 1);
                                         $warehouses = self::availableWarehouses((int) $state);
                                         if (count($warehouses) === 1) {
-                                            $set('warehouse_id', (int) array_key_first($warehouses));
+                                            $warehouseId = (int) array_key_first($warehouses);
+                                            $set('warehouse_id', $warehouseId);
+                                            $set('storage_location', self::singleStockLocation((int) $state, $warehouseId));
                                         }
                                     })
                                     ->columnSpanFull(),
@@ -121,8 +123,8 @@ class DeliveryOrderOutForm
                                     ->required()
                                     ->disabled(fn (Get $get): bool => ! $get('item_id'))
                                     ->live()
-                                    ->afterStateUpdated(function (Set $set): void {
-                                        $set('storage_location', '');
+                                    ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                                        $set('storage_location', self::singleStockLocation((int) $get('item_id'), (int) $state));
                                         $set('qty_dispatched', 1);
                                     }),
 
@@ -130,7 +132,16 @@ class DeliveryOrderOutForm
                                     ->label('Sublokasi Asal')
                                     ->placeholder('Umum, BOX 1, RAK 3...')
                                     ->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state)))
-                                    ->helperText('Isi persis sesuai sublokasi stok; kosongkan untuk lokasi umum.')
+                                    ->helperText(function (Get $get): string {
+                                        $locations = self::stockLocations((int) $get('item_id'), (int) $get('warehouse_id'));
+                                        if ($locations === []) {
+                                            return 'Pilih barang dan gudang sumber terlebih dahulu.';
+                                        }
+                                        return 'Sublokasi tersedia: ' . implode(', ', array_map(
+                                            fn (array $location): string => ($location['location'] === '' ? 'Umum' : $location['location']) . ' (' . $location['quantity'] . ')',
+                                            $locations,
+                                        )) . '. Kosongkan hanya untuk lokasi umum.';
+                                    })
                                     ->maxLength(255),
 
                                 TextInput::make('qty_dispatched')
@@ -271,6 +282,33 @@ class DeliveryOrderOutForm
             ->where('storage_location', $location)
             ->where('condition', 'good')
             ->value('quantity'));
+    }
+
+    /** @return array<int, array{location: string, quantity: int}> */
+    private static function stockLocations(int $itemId, int $warehouseId): array
+    {
+        if ($itemId < 1 || $warehouseId < 1) {
+            return [];
+        }
+
+        return self::rememberForRequest("stock-locations:{$itemId}:{$warehouseId}", fn (): array => ConsumableStock::query()
+            ->where('item_id', $itemId)
+            ->where('warehouse_id', $warehouseId)
+            ->where('condition', 'good')
+            ->where('quantity', '>', 0)
+            ->orderBy('storage_location')
+            ->get(['storage_location', 'quantity'])
+            ->map(fn (ConsumableStock $stock): array => [
+                'location' => (string) $stock->storage_location,
+                'quantity' => (int) $stock->quantity,
+            ])->all());
+    }
+
+    private static function singleStockLocation(int $itemId, int $warehouseId): string
+    {
+        $locations = self::stockLocations($itemId, $warehouseId);
+
+        return count($locations) === 1 ? $locations[0]['location'] : '';
     }
 
     private static function rememberForRequest(string $key, \Closure $lookup): mixed
