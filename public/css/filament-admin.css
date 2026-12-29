@@ -369,3 +369,45 @@ html.dark .fi-modal-window .fi-in-repeatable {
         padding: .5rem .6rem;
     }
 }
+
+/* Keep the stock summary readable inside the inventory modal in both themes. */
+.fi-modal-window .was-stock-breakdown {
+    padding: .85rem 1rem;
+    border: 1px solid rgb(88 74 63 / 13%);
+    border-radius: .7rem;
+    background: #f8f7f5;
+    color: #292725;
+}
+
+.fi-modal-window .was-stock-breakdown-title {
+    display: block;
+    color: #292725;
+    font-weight: 700;
+}
+
+.fi-modal-window .was-stock-breakdown-total {
+    margin-top: .35rem;
+    color: #393632;
+    font-weight: 550;
+}
+
+.fi-modal-window .was-stock-breakdown-help {
+    margin-top: .3rem;
+    color: #6b7280;
+    font-size: .82rem;
+}
+
+html.dark .fi-modal-window .was-stock-breakdown {
+    border-color: rgb(255 255 255 / 12%);
+    background: #242629;
+    color: #f1eeeb;
+}
+
+html.dark .fi-modal-window .was-stock-breakdown-title,
+html.dark .fi-modal-window .was-stock-breakdown-total {
+    color: #f1eeeb;
+}
+
+html.dark .fi-modal-window .was-stock-breakdown-help {
+    color: #a9a39c;
+}

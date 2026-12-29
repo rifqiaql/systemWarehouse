@@ -183,7 +183,14 @@ class StockSummaryRelationManager extends RelationManager
                         $rows = $record->consumableStocks()->where('warehouse_id', $warehouseId)
                             ->where('quantity', '>', 0)->orderBy('storage_location')->orderBy('condition')->get();
                         $stocksById = $rows->keyBy('id');
-                        $html = '<div style="padding:12px 16px;border:1px solid #e5e7eb;border-radius:10px;background:#f8f7f5"><strong>Ringkasan saldo</strong><div style="margin-top:6px">Baik: ' . (int) $record->good_quantity . ' · Rusak: ' . (int) $record->damaged_quantity . ' · Total: ' . ((int) $record->good_quantity + (int) $record->damaged_quantity) . ' ' . e($record->unit) . '</div><div style="margin-top:4px;color:#6b7280;font-size:0.875rem">Pilih saldo di bawah untuk melihat lokasi/kondisi spesifik.</div></div>';
+                        $html = '<div class="was-stock-breakdown">'
+                            . '<strong class="was-stock-breakdown-title">Ringkasan saldo</strong>'
+                            . '<div class="was-stock-breakdown-total">Baik: ' . (int) $record->good_quantity
+                            . ' · Rusak: ' . (int) $record->damaged_quantity
+                            . ' · Total: ' . ((int) $record->good_quantity + (int) $record->damaged_quantity)
+                            . ' ' . e($record->unit) . '</div>'
+                            . '<div class="was-stock-breakdown-help">Pilih saldo di bawah untuk melihat lokasi/kondisi spesifik.</div>'
+                            . '</div>';
 
                         return [
                             Placeholder::make('stock_breakdown')->label('')->content(new HtmlString($html))->columnSpanFull(),
