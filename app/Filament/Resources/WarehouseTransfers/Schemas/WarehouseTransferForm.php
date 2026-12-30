@@ -104,12 +104,35 @@ class WarehouseTransferForm
                                             ->searchPrompt('Cari kode SP atau nama barang di gudang asal...')
                                             ->required()
                                             ->live()
+                                            ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                                                $sourceId = (int) ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id') ?? 0);
+                                                $locations = self::stockLocations($sourceId, (int) $state);
+                                                if (count($locations) === 1) {
+                                                    $set('source_location', $locations[0]['location']);
+                                                } else {
+                                                    $set('source_location', '');
+                                                }
+                                                $set('quantity', 1);
+                                            })
                                             ->columnSpanFull(),
 
                                         TextInput::make('source_location')
                                             ->label('Sublokasi Asal')
                                             ->placeholder('Contoh: BOX 1 / RAK 3')
                                             ->dehydrateStateUsing(fn ($state) => mb_strtoupper(trim((string) $state)))
+                                            ->live(onBlur: true)
+                                            ->helperText(function (Get $get): ?string {
+                                                $sourceId = (int) ($get('source_warehouse_id', true) ?? $get('../../source_warehouse_id') ?? 0);
+                                                $locations = self::stockLocations($sourceId, (int) $get('item_id'));
+                                                if ($locations === []) {
+                                                    return null;
+                                                }
+
+                                                return 'Sublokasi tersedia: ' . implode(', ', array_map(
+                                                    fn (array $stock): string => ($stock['location'] === '' ? 'Umum' : $stock['location']) . ' (' . $stock['quantity'] . ')',
+                                                    $locations,
+                                                ));
+                                            })
                                             ->maxLength(255),
                                         TextInput::make('destination_location')
                                             ->label('Sublokasi Tujuan')
@@ -128,7 +151,7 @@ class WarehouseTransferForm
                                                 if (! $sourceId || ! $itemId) {
                                                     return null;
                                                 }
-                                                $location = trim((string) $get('source_location'));
+                                                $location = mb_strtoupper(trim((string) $get('source_location')));
                                                 $stock = ConsumableStock::where('warehouse_id', $sourceId)->where('item_id', $itemId)->where('storage_location', $location)->where('condition', 'good')->first();
 
                                                 return $stock?->quantity ?? 1;
@@ -139,7 +162,7 @@ class WarehouseTransferForm
                                                 if (! $sourceId || ! $itemId) {
                                                     return null;
                                                 }
-                                                $location = trim((string) $get('source_location'));
+                                                $location = mb_strtoupper(trim((string) $get('source_location')));
                                                 $stock = ConsumableStock::where('warehouse_id', $sourceId)->where('item_id', $itemId)->where('storage_location', $location)->where('condition', 'good')->first();
 
                                                 return $stock ? "Maksimum: {$stock->quantity}" : null;
@@ -181,6 +204,27 @@ class WarehouseTransferForm
             ->with('item')
             ->get()
             ->mapWithKeys(fn ($stock): array => [$stock->item_id => "{$stock->item?->item_code} — {$stock->item?->name} (Stok asal: {$stock->total_quantity} {$stock->item?->unit})"])
+            ->all();
+    }
+
+    /** @return array<int, array{location: string, quantity: int}> */
+    private static function stockLocations(int $warehouseId, int $itemId): array
+    {
+        if ($warehouseId < 1 || $itemId < 1) {
+            return [];
+        }
+
+        return ConsumableStock::query()
+            ->where('warehouse_id', $warehouseId)
+            ->where('item_id', $itemId)
+            ->where('condition', 'good')
+            ->where('quantity', '>', 0)
+            ->orderBy('storage_location')
+            ->get(['storage_location', 'quantity'])
+            ->map(fn (ConsumableStock $stock): array => [
+                'location' => (string) $stock->storage_location,
+                'quantity' => (int) $stock->quantity,
+            ])
             ->all();
     }
 }
