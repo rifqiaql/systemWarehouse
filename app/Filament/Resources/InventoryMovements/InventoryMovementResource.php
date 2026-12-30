@@ -37,7 +37,8 @@ class InventoryMovementResource extends Resource
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with(['item', 'warehouse', 'user', 'reference']))
             ->columns([
-                TextColumn::make('created_at')->label('Waktu')->getStateUsing(fn (InventoryMovement $record): string => $record->effective_date?->format('d M Y') ?? $record->created_at?->format('d M Y H:i') ?? '-')->sortable(),
+                TextColumn::make('row_number')->label('No.')->rowIndex()->alignCenter()->width('4rem'),
+                TextColumn::make('created_at')->label('Waktu')->getStateUsing(fn (InventoryMovement $record): string => $record->effective_date?->format('d M Y') ?? ($record->created_at ? $record->created_at->timezone('Asia/Jakarta')->format('d M Y H:i') . ' WIB' : '-'))->sortable(),
                 TextColumn::make('movement_type')->label('Aktivitas')->badge()->formatStateUsing(fn (string $state): string => match ($state) {
                     'goods_receipt' => 'Barang masuk',
                     'delivery_order_out' => 'DO keluar',

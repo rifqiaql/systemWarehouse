@@ -85,7 +85,7 @@ class InventoryMovementExportService
 
                 $values = [
                     $index + 1,
-                    $movement->effective_date?->format('d/m/Y') ?? $movement->created_at?->format('d/m/Y H:i') ?? '-',
+                    $movement->effective_date?->format('d/m/Y') ?? ($movement->created_at ? $movement->created_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB' : '-'),
                     $activity,
                     $reference ?? '-',
                     $movement->warehouse?->name ?? '-',
