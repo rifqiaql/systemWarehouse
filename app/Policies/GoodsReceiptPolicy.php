@@ -9,17 +9,17 @@ class GoodsReceiptPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin() || $user->isKetua() || $user->isProcurement();
+        return $user->isAdmin() || $user->isKetua() || $user->isProcurement() || $user->isGudang();
     }
 
     public function view(User $user, GoodsReceipt $goodsReceipt): bool
     {
-        return $user->isAdmin() || $user->isKetua() || $user->isProcurement();
+        return $user->isAdmin() || $user->isKetua() || $user->isProcurement() || $user->isGudang();
     }
 
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->isProcurement();
+        return $user->isAdmin() || $user->isProcurement() || $user->isGudang();
     }
 
     public function update(User $user, GoodsReceipt $goodsReceipt): bool

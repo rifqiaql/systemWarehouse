@@ -9,12 +9,12 @@ class WarehouseTransferPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin() || $user->isKetua() || $user->isProcurement();
+        return $user->isAdmin() || $user->isKetua() || $user->isProcurement() || $user->isGudang();
     }
 
     public function view(User $user, WarehouseTransfer $warehouseTransfer): bool
     {
-        return $user->isAdmin() || $user->isKetua() || $user->isProcurement();
+        return $user->isAdmin() || $user->isKetua() || $user->isProcurement() || $user->isGudang();
     }
 
     public function create(User $user): bool

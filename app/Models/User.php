@@ -37,7 +37,7 @@ class User extends Authenticatable implements FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->isAdmin() || $this->isKetua() || $this->isProcurement();
+        return $this->isAdmin() || $this->isKetua() || $this->isProcurement() || $this->isGudang();
     }
 
     public function isAdmin(): bool
@@ -53,6 +53,11 @@ class User extends Authenticatable implements FilamentUser
     public function isProcurement(): bool
     {
         return $this->role === 'procurement';
+    }
+
+    public function isGudang(): bool
+    {
+        return $this->role === 'gudang';
     }
 
     public function dispatchedDeliveryOrders(): HasMany
